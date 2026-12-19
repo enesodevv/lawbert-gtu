@@ -1,0 +1,18 @@
+# Veri (lisans ve boyut): scripts/download_data.sh ile indirilir
+data/
+
+# Model agirliklari (buyuk, depoya girmez)
+ckpt/
+
+# Duman testi ciktilari
+preds_smoke/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store

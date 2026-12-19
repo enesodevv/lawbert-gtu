@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lawbert"
+version = "0.2.0"
+description = "Okuma penceresi (head / tail / ht) ve Turkce encoder secimi: TurkVerdict karar sonucu siniflandirmasi"
+requires-python = ">=3.10"
+# Bagimliliklar requirements.txt'te; Colab'da torch'u yeniden kurmamak icin burada tekrarlanmadi.
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

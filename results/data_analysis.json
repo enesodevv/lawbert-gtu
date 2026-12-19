@@ -1,0 +1,29 @@
+{
+ "last_mask_chars_from_end": {
+  "median": 6,
+  "max": 6
+ },
+ "docs_with_mask": 2262,
+ "masks_per_doc_mean": 5.36737400530504,
+ "pre_mask_2words": {
+  "distinct_train": 2114,
+  "test_coverage": 0.920866489832007,
+  "test_accuracy": 0.7608311229000884
+ },
+ "tokens": {
+  "model": "dbmdz/bert-base-turkish-cased",
+  "median": 423,
+  "p90": 1809,
+  "max": 27577,
+  "over_510": 0.4305923961096375,
+  "over_1024": 0.19938107869142352,
+  "over_2048": 0.08753315649867374,
+  "over_510_by_class": {
+   "ONAMA": 0.40522875816993464,
+   "RED": 0.419811320754717,
+   "BOZMA": 0.7743682310469314,
+   "GÖNDERME": 0.06302521008403361,
+   "DÜZELTME": 0.627906976744186
+  }
+ }
+}
