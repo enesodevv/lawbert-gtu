@@ -9,7 +9,7 @@ GTÜ CSE 657 Doğal Dil İşleme · Takım 5 · TurkVerdict (TurkishLegalBench) 
 | Model | head-512 | tail-512 |
 |---|---|---|
 | BERTurk | 74,68 ± 0,44 (yayın: 75,3) | **82,56 ± 0,15** |
-| BERT-TR-128k | (yayın: 79,4) | – |
+| BERT-TR-128k | 75,61 ± 0,92 (yayın: 79,4) | **82,59 ± 0,37** |
 | BERTurk-Legal | – | – |
 
 Taban çizgileri: çoğunluk sınıfı 10,11 · TF-IDF + LR ilk 300 kelime 75,14 · son 300 kelime 82,92.
