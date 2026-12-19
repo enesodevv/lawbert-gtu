@@ -8,9 +8,11 @@ GTÜ CSE 657 Doğal Dil İşleme · Takım 5 · TurkVerdict (TurkishLegalBench) 
 
 | Model | head-512 | tail-512 |
 |---|---|---|
-| BERTurk | 74,68 ± 0,44 (yayın: 75,3) | **82,56 ± 0,15** |
-| BERT-TR-128k | 75,61 ± 0,92 (yayın: 79,4) | **82,59 ± 0,37** |
-| BERTurk-Legal | – | – |
+| BERTurk | 74,68 ± 0,44 (yayın: 75,3) | 82,56 ± 0,15 |
+| BERT-TR-128k | 75,61 ± 0,92 (yayın: 79,4) | 82,59 ± 0,37 |
+| BERTurk-Legal | **76,43 ± 0,35** | **84,39 ± 0,54** |
+
+± seed’ler arası standart sapma. Pencere konumunun etkisi (tail − head, 7–8 puan) üç modelde de neredeyse aynı ve model farklarından çok büyük. BERTurk-Legal, tabanı BERT-TR-128k’ya göre tail’de +1,80 (eşli bootstrap %95 GA [+0,54, +3,14]), head’de +0,81 ([−0,79, +2,39], anlamlı değil); dev setinde ise tail’de 128k önde (84,75 vs 83,51).
 
 Taban çizgileri: çoğunluk sınıfı 10,11 · TF-IDF + LR ilk 300 kelime 75,14 · son 300 kelime 82,92.
 Veride sonuç ifadeleri `[MASK]` ile silinmiştir; tail-512 hükmün kendisini değil, ondan önceki gerekçeyi okur. Ayrıntılar: [docs/LOG.md](docs/LOG.md), [docs/hata_analizi.md](docs/hata_analizi.md).
