@@ -31,7 +31,11 @@ lawbert/
 │   ├── baselines.py        çoğunluk + TF-IDF      python -m lawbert.baselines
 │   ├── analyze.py          veri analizi           python -m lawbert.analyze
 │   └── errors.py           hata analizi           python -m lawbert.errors
-├── scripts/download_data.sh   veriyi Zenodo’dan indirir
+├── scripts/
+│   ├── download_data.sh    veriyi Zenodo’dan indirir
+│   ├── make_results_pdf.py sonuç raporunu (LaTeX) preds/ dosyalarından üretir
+│   └── tokenizer_probe.py  uncased modellerin tokenizer ayarını MLM ile doğrular
+├── reports/                LawBERT_Sonuclar.pdf ve LaTeX kaynağı (reports/latex/)
 ├── notebooks/LawBERT_Colab.ipynb   Colab’da koşuların sırası
 ├── preds/                  test tahminleri (preds/dev/ dev tahminleri), her koşu bir dosya
 ├── results/                skor özeti, koşu günlüğü, karışıklık matrisleri, hata örneklemi
@@ -58,6 +62,7 @@ python -m lawbert.baselines                      # tek komutla baseline (GPU ger
 python -m lawbert.score --aggregate preds/       # kayıtlı tahminlerden sonuç tablosu -> results/results.json
 python -m lawbert.errors                         # karışıklık matrisleri, dev skorları, 30 hatalık örneklem
 python -m lawbert.analyze                        # token uzunlukları, [MASK] konumu
+python scripts/make_results_pdf.py               # sonuç raporu -> reports/LawBERT_Sonuclar.pdf (tectonic gerekir)
 
 # eğitim (GPU’lu makine ya da Colab T4; koşu başına ~25 dk)
 python -m lawbert.train --model berturk --strategy tail --seed 42

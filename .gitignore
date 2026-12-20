@@ -16,3 +16,7 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Rapor derleme ciktilari (kaynak: reports/latex/main.tex, sonuc: reports/LawBERT_Sonuclar.pdf)
+reports/latex/main.pdf
+reports/latex/figures/*.png

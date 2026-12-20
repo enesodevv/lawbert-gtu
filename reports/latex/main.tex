@@ -1,0 +1,262 @@
+
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,left=22mm,right=22mm,top=20mm,bottom=22mm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Charter}
+\setsansfont{Avenir Next}[BoldFont={Avenir Next Demi Bold}]
+\usepackage[turkish]{babel}
+\usepackage{float,microtype,booktabs,graphicx,xcolor,caption,array,enumitem,tabularx,colortbl,multirow}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec,fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\definecolor{ink}{HTML}{1F2933}\definecolor{muted}{HTML}{6B7684}\definecolor{accent}{HTML}{1D4E89}
+\definecolor{below}{HTML}{B9661A}\definecolor{none}{HTML}{7D8794}\definecolor{thr}{HTML}{C2412D}
+\definecolor{soft}{HTML}{F3F6FA}\definecolor{keybg}{HTML}{EEF3F9}
+\color{ink}
+\titleformat{\section}{\sffamily\bfseries\Large\color{ink}}{\color{accent}\thesection}{0.6em}{}
+\titleformat{\subsection}{\sffamily\bfseries\normalsize\color{ink}}{\color{accent}\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{9pt}{3pt}
+\captionsetup{font={small,sf},labelfont={bf,color=accent},labelsep=period,justification=raggedright,singlelinecheck=false}
+\captionsetup[table]{position=top,skip=4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\setlist{itemsep=2pt,topsep=3pt,leftmargin=14pt}
+\newcommand{\term}[1]{\textit{#1}}
+\renewcommand{\arraystretch}{1.18}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\sffamily\scriptsize\color{muted}LawBERT · Takım 5 · GTÜ Doğal Dil İşleme · Aralık 2026}
+\fancyfoot[R]{\sffamily\scriptsize\color{muted}\thepage}
+\begin{document}
+\shorthandoff{=}
+
+{\sffamily\bfseries\fontsize{24}{28}\selectfont LawBERT: Sonuç Raporu\par}
+\vspace{3pt}
+{\sffamily\color{muted} Reading window mı, domain pretraining mi? TurkVerdict (maskeli test seti, 2.262 Yargıtay kararı) · 3 model $\times$ 2 reading window $\times$ 3 seed\par}
+\vspace{8pt}
+
+\begin{tcolorbox}[enhanced,colback=keybg,colframe=keybg,boxrule=0pt,arc=2pt,left=10pt,right=10pt,top=7pt,bottom=7pt,
+  borderline west={2.5pt}{0pt}{accent}]
+{\sffamily\bfseries\small ÖZET}\par\vspace{2pt}
+\begin{itemize}[leftmargin=12pt,itemsep=3pt]
+\item \textbf{Reading window belirleyici.} tail-512, head-512'yi üç modelde de +6,98 ile
+  +7,96 macro-F1 puanı geçiyor. Seed aralıkları ayrık; önceden sabitlenen
+  \term{decision rule}'u (en az 2 puan ve çakışmayan aralıklar) rahatça geçiyor.
+\item \textbf{Domain pretraining etkisi küçük ve kararsız.} Temiz karşılaştırma BERTurk-Legal $-$ BERT-TR-128k (tail):
+  +1,80 puan, \%95 CI [+0,56, +3,06]. 2 puanlık
+  \term{threshold}'un altında ve \term{dev set}'te yönü ters ($-$1,24). Hiçbir model farkı +1,83 puanı aşmıyor.
+\item \textbf{Mekanizma: truncation.} 510 token'dan kısa kararlarda head ve tail aynı metni okuyor ve fark sıfıra yakın
+  ($-$0,5, $-$0,8, +0,0). Kazanç tamamen kesilen kararlardan geliyor (+11,3 ile +16,9 puan).
+\item \textbf{En iyi yapılandırma:} BERTurk-Legal tail-512, 84,39 $\pm$ 0,54.
+  Basit TF-IDF tail \term{baseline} 82,92; BERTurk ve BERT-TR-128k tail bu seviyede kalıyor.
+\item \textbf{Reproduction:} BERTurk head-512 için yayınlanan 75,3, 74,68 ile tutturuldu;
+  BERT-TR-128k için yayınlanan 79,4 tekrar üretilemedi (75,61).
+\end{itemize}
+\end{tcolorbox}
+
+\section{Deney düzeni}
+\begin{itemize}
+\item \textbf{Veri:} TurkishLegalBench / TurkVerdict, Zenodo 10.5281/zenodo.20680163 (Haziran 2026), CC BY-NC-SA 4.0.
+  Train 18.090, dev 2.262, test 2.262. Bu sürümde hüküm ifadesi her kararda \texttt{[MASK]} ile silinmiş;
+  model sonucu \term{reasoning}'den tahmin ediyor.
+\item \textbf{Modeller:} BERTurk (\texttt{dbmdz/bert-base-turkish-cased}), BERT-TR-128k
+  (\texttt{dbmdz/bert-base-turkish-128k-uncased}) ve BERTurk-Legal (\texttt{KocLab-Bilkent/BERTurk-Legal};
+  BERT-TR-128k üzerine hukuk metinleriyle sürdürülmüş \term{domain pretraining}).
+\item \textbf{Reading window:} \term{head-512} kararın ilk 510 içerik token'ını, \term{tail-512} son 510 token'ını okur
+  (\texttt{truncation\_side="left"}). Diğer her şey sabit.
+\item \textbf{Eğitim:} Yazarların ayarları: 3 epoch, lr $2\cdot10^{-5}$, efektif batch 16, weight decay 0,01, en iyi
+  \term{checkpoint} dev macro-F1'e göre. Seed 42, 43, 44; Colab Tesla T4.
+\item \textbf{Metrik:} 5 sınıf üzerinden \term{macro-F1} (DÜŞME'nin testte örneği yok), 3 seed için ortalama $\pm$ standart sapma.
+\end{itemize}
+
+\section{Ana sonuçlar}
+\begin{table}[H]
+\centering\small
+\caption{Test macro-F1. Her yapılandırma 3 seed ile eğitildi. Acc.: accuracy; Dev: dev set macro-F1 (3 seed ortalaması);
+Yayın: yazarların README'sindeki tek koşu (head-512). En iyi satır kalın.}
+\begin{tabular}{@{}l l r r r r r r r r@{}}
+\toprule
+\textsf{\bfseries Model} & \textsf{\bfseries Window} & \textsf{\bfseries s42} & \textsf{\bfseries s43} & \textsf{\bfseries s44} & \textsf{\bfseries Mean $\pm$ SD} & \textsf{\bfseries Range} & \textsf{\bfseries Acc.} & \textsf{\bfseries Dev} & \textsf{\bfseries Yayın} \\
+\midrule
+BERTurk & head-512 & 74,82 & 75,04 & 74,19 & 74,68 $\pm$ 0,44 & 74,19--75,04 & 85,96 & 75,21 & 75,3 \\
+\rowcolor{soft} & tail-512 & 82,42 & 82,71 & 82,55 & 82,56 $\pm$ 0,15 & 82,42--82,71 & 90,91 & 83,34 & \textcolor{muted}{--} \\
+\addlinespace[2pt]
+BERT-TR-128k & head-512 & 74,71 & 76,56 & 75,57 & 75,61 $\pm$ 0,92 & 74,71--76,56 & 86,37 & 76,58 & 79,4 \\
+\rowcolor{soft} & tail-512 & 82,75 & 82,17 & 82,86 & 82,59 $\pm$ 0,37 & 82,17--82,86 & 91,10 & 84,75 & \textcolor{muted}{--} \\
+\addlinespace[2pt]
+BERTurk-Legal & head-512 & 76,03 & 76,60 & 76,66 & 76,43 $\pm$ 0,35 & 76,03--76,66 & 86,78 & 77,28 & \textcolor{muted}{--} \\
+\rowcolor{soft} & \textbf{tail-512} & \textbf{84,37} & \textbf{83,87} & \textbf{84,94} & \textbf{84,39 $\pm$ 0,54} & \textbf{83,87--84,94} & \textbf{91,76} & \textbf{83,51} & \textbf{\textcolor{muted}{--}} \\
+\midrule
+\multicolumn{10}{@{}l}{\textsf{\footnotesize\color{muted}Baselines (eğitimsiz / klasik)}} \\
+\multicolumn{5}{@{}l}{\color{muted}Majority class (ONAMA)} & \color{muted}10,11 & & & & \\
+\multicolumn{5}{@{}l}{\color{muted}TF-IDF + LR, ilk 300 kelime} & \color{muted}75,14 & & & & \\
+\multicolumn{5}{@{}l}{\color{muted}TF-IDF + LR, son 300 kelime} & \color{muted}82,92 & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/main.pdf}
+\caption{Her model için head-512 $\to$ tail-512. Büyük noktalar 3 seed ortalaması, küçük noktalar tek tek seed'ler.
+Okun üzerindeki sayı reading window etkisi. Kırmızı çizgiler TF-IDF \term{baseline}'ları.}
+\end{figure}
+
+Reading window etkisi üç modelde neredeyse aynı büyüklükte (+7--8 puan) ve en büyük model farkının dört katından fazla.
+Model sıralaması (Legal $>$ 128k $\approx$ BERTurk) iki pencerede de aynı, ama aradaki farklar seed'ler arası oynamaya yakın.
+
+\section{Fark gerçek mi?}
+Proje önerisindeki \term{decision rule} deneylerden önce sabitlendi: bir fark ancak \textbf{en az 2 macro-F1 puanı}
+ise \textbf{ve} üç seed'in min--max aralıkları \textbf{çakışmıyorsa} gerçek sayılır. Ek olarak \term{paired bootstrap} yapıldı:
+test kararları 2.000 kez yeniden örneklendi; her örneklemde aynı seed'li iki koşunun farkı alınıp 3 seed üzerinden
+ortalandı. Böylece hem test örneklemindeki belirsizlik hem seed oynaması hesaba katılıyor.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/effects.pdf}
+\caption{Farklar ve \%95 \term{confidence interval}'ları. Gri bant, 2 puanlık eşiğin altında kalan bölge.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Karar kuralının uygulanması. \textcolor{accent}{\textbf{Gerçek}}: iki koşul da sağlanıyor.
+\textcolor{below}{\textbf{Eşik altı}}: CI sıfırı içermiyor ama fark 2 puanın altında ya da aralıklar çakışıyor.
+\textcolor{none}{\textbf{Fark yok}}: CI sıfırı içeriyor.}
+\begin{tabular}{@{}l r l c c r l@{}}
+\toprule
+\textsf{\bfseries Karşılaştırma} & \textsf{\bfseries $\Delta$} & \textsf{\bfseries \%95 CI} & \textsf{\bfseries Seed ranges} & \textsf{\bfseries $|\Delta|\geq 2$} & \textsf{\bfseries Dev $\Delta$} & \textsf{\bfseries Sonuç} \\
+\midrule
+\multicolumn{7}{@{}l}{\textsf{\footnotesize\bfseries\color{muted}Reading window: tail-512 $-$ head-512}} \\
+BERTurk & +7,88 & [+5,05, +10,58] & ayrık & evet & +8,13 & \textcolor{accent}{\textbf{Gerçek}} \\
+BERT-TR-128k & +6,98 & [+3,33, +10,52] & ayrık & evet & +8,16 & \textcolor{accent}{\textbf{Gerçek}} \\
+BERTurk-Legal & +7,96 & [+4,90, +11,08] & ayrık & evet & +6,24 & \textcolor{accent}{\textbf{Gerçek}} \\
+\addlinespace[2pt]
+\multicolumn{7}{@{}l}{\textsf{\footnotesize\bfseries\color{muted}Model: A $-$ B, aynı reading window}} \\
+Legal $-$ 128k · head & +0,81 & [$-$1,26, +2,87] & çakışıyor & hayır & +0,69 & \textcolor{none}{\textbf{Fark yok}} \\
+Legal $-$ 128k · tail & +1,80 & [+0,56, +3,06] & ayrık & hayır & $-$1,24 & \textcolor{below}{\textbf{Eşik altı}} \\
+Legal $-$ BERTurk · head & +1,75 & [$-$0,05, +3,79] & ayrık & hayır & +2,07 & \textcolor{none}{\textbf{Fark yok}} \\
+Legal $-$ BERTurk · tail & +1,83 & [+0,15, +3,71] & ayrık & hayır & +0,17 & \textcolor{below}{\textbf{Eşik altı}} \\
+128k $-$ BERTurk · head & +0,93 & [$-$1,19, +2,96] & çakışıyor & hayır & +1,37 & \textcolor{none}{\textbf{Fark yok}} \\
+128k $-$ BERTurk · tail & +0,03 & [$-$1,36, +1,51] & çakışıyor & hayır & +1,41 & \textcolor{none}{\textbf{Fark yok}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Yorum.} Reading window etkisi kuralı her modelde açık farkla geçiyor; CI'ların alt sınırı bile eşiğin üstünde.
+Domain pretraining'in tail'deki üstünlüğü (BERTurk-Legal $-$ BERT-TR-128k, +1,80) tutarlı yönde fakat eşiğin
+altında ve dev set'te tersine dönüyor ($-$1,24). Raporda ``küçük ve kararsız bir domain pretraining etkisi''
+olarak yazılmalı; kesin bir üstünlük olarak değil.
+
+\section{Kazanç nereden geliyor?}
+\subsection{Karar uzunluğu ve truncation}
+Test kararları BERTurk tokenizer'ıyla ölçülen uzunluğa göre gruplandı (medyan 423 token;
+kararların \%43,1'i 510 token'dan uzun). 510 token'dan kısa bir kararda head-512 ve tail-512 modele
+aynı metni verir; kazanç orada sıfır olmalı, kesilen kararlarda ortaya çıkmalı.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/length.pdf}
+\caption{Uzunluk grubuna göre tail $-$ head accuracy farkı (3 seed ortalaması). Alt panel: gruptaki karar sayısı.}
+\end{figure}
+
+Kısa kararlarda (1288 karar) fark $-$0,5, $-$0,8, +0,0 puan, yani sıfıra yakın; buradaki küçük oynama aynı girdi üzerinde
+farklı eğitilmiş modellerden geliyor. 511--2048 token arasında kazanç +11,3 ile +16,9 puan.
+En uzun grupta (198 karar) +8,2, +6,9, +8,2 puana düşüyor; çok uzun kararlarda son 510 token da gerekçenin yalnızca
+bir kısmını kapsıyor olabilir. Etkiyi model değil, \textbf{girdi seçimi} yapıyor.
+
+\subsection{Per-class F1}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/perclass.pdf}
+\caption{Sınıf bazında F1, head-512 (boş daire) $\to$ tail-512 (dolu daire). Sağdaki sayı, üç modelin ortalama kazancı.}
+\end{figure}
+
+Kazanç en çok BOZMA ve DÜZELTME'de; bu sınıflarda uzun karar oranı yüksek. GÖNDERME kararları çoğunlukla kısa olduğundan
+neredeyse hiç değişmiyor. DÜZELTME F1'i head'de 23,3--28,9,
+tail'de 45,2--51,8; hâlâ en zayıf sınıf
+ve yalnızca 43 test örneği olduğu için skoru oynak.
+
+\section{Confusion matrix}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/confusion.pdf}
+\caption{Seed 42 \term{confusion matrix}'leri. Satır: gerçek sınıf, sütun: tahmin. Hücrede karar sayısı; renk satır içi oran
+(recall). Üst sıra head-512, alt sıra tail-512.}
+\end{figure}
+
+En sık hata \textbf{BOZMA ile ONAMA'nın karışması}. tail-512 bunu her modelde belirgin şekilde azaltıyor (head $\to$ tail, seed 42):
+\begin{itemize}
+\item \textbf{BERTurk}: BOZMA$\to$ONAMA 91 $\to$ 54, ONAMA$\to$BOZMA 80 $\to$ 27, DÜZELTME doğru 6 $\to$ 13
+\item \textbf{BERT-TR-128k}: BOZMA$\to$ONAMA 116 $\to$ 49, ONAMA$\to$BOZMA 55 $\to$ 34, DÜZELTME doğru 6 $\to$ 15
+\item \textbf{BERTurk-Legal}: BOZMA$\to$ONAMA 90 $\to$ 45, ONAMA$\to$BOZMA 76 $\to$ 29, DÜZELTME doğru 8 $\to$ 17
+\end{itemize}
+
+\section{Dev ve test tutarlılığı}
+\begin{minipage}[c]{0.5\linewidth}
+\includegraphics[width=\linewidth]{figures/devtest.pdf}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.46\linewidth}\small
+Her nokta bir koşu (18 koşu). Reading window etkisi dev set'te de aynı büyüklükte: +8,13, +8,16, +6,24 puan (BERTurk, BERT-TR-128k,
+BERTurk-Legal). Bu, etkinin test setine özgü olmadığını gösteriyor.\par\medskip
+Model sıralaması ise dev'de değişiyor: tail'de BERT-TR-128k dev'de en iyi, test'te BERTurk-Legal. Model farklarının
+güvenilir olmadığının bir başka işareti.
+\end{minipage}
+
+\section{Error analysis}
+\subsection{Header-only kararlar}
+Test setinin 186 kararı (\%8,2) 60 kelimeden kısa ve tek \texttt{[MASK]} içeriyor: maskeleme
+kararın gövdesini silmiş, geriye yalnızca daire, esas no ve mahkeme bilgisi kalmış. Bu kararlarda metinde bilgi yok;
+ne domain pretraining ne reading window yardım ediyor.
+
+\begin{table}[H]
+\centering\small
+\caption{Accuracy: header-only kararlar ve diğerleri (3 seed ortalaması).}
+\begin{tabular}{@{}l r r r r@{}}
+\toprule
+ & \multicolumn{2}{c}{\textsf{\bfseries head-512}} & \multicolumn{2}{c}{\textsf{\bfseries tail-512}} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+\textsf{\bfseries Model} & \textsf{header-only} & \textsf{diğer} & \textsf{header-only} & \textsf{diğer} \\
+\midrule
+BERTurk & \%84,9 & \%86,0 & \%83,3 & \%91,6 \\
+BERT-TR-128k & \%83,7 & \%86,6 & \%83,7 & \%91,8 \\
+BERTurk-Legal & \%82,1 & \%87,2 & \%83,2 & \%92,5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Hata kategorileri}
+BERTurk tail-512 (seed 42) testte 199 hata yapıyor. Bunlardan rastgele 30'u okunup kategorilere ayrıldı
+(\texttt{docs/hata\_analizi.md}). Kategoriler tek okumayla verildi; ikinci bir kişinin kontrol etmesi gerekiyor.
+
+\begin{table}[H]
+\centering\small
+\caption{30 hatalık örneklemin kategorileri.}
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X r l@{}}
+\toprule
+\textsf{\bfseries Kod} & \textsf{\bfseries Kategori} & \textsf{\bfseries n} & \textsf{\bfseries Örnek doc\_id} \\
+\midrule
+K4 & Belirleyici kelime kalıp cümlenin içinde maskeli & 7 & \texttt{\small JUD-f6b17436bf85} \\
+K1 & Metin sadece künyeden ibaret & 6 & \texttt{\small JUD-576fcbb91aca} \\
+K2 & DÜZELTME tanınmıyor & 6 & \texttt{\small JUD-956024b35017} \\
+K3 & Son pencerede hüküm kalıbı yok & 6 & \texttt{\small JUD-d195ec01de7d} \\
+K5 & Genel Kurul / usul geçmişi anlatımı & 3 & \texttt{\small JUD-1dc15a7e9abd} \\
+K6 & Diğer: ipucu var, model yanlış & 2 & \texttt{\small JUD-0d7cd870c6f0} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Sınırlılıklar}
+\begin{itemize}
+\item \textbf{Maskeli veri.} tail-512 hükmün kendisini değil, hükümden hemen önceki gerekçeyi okuyor. Maskesiz eski sürümde
+  (Zenodo, Şubat 2026) etki farklı büyüklükte olabilir.
+\item \textbf{Kontrollü karşılaştırma.} BERTurk-Legal, BERT-TR-128k üzerine kurulu; domain pretraining'in temiz karşılaştırması
+  BERT-TR-128k ile. BERTurk farklı vocabulary ve casing taşıdığı için ikincil.
+\item \textbf{Reproduction.} BERT-TR-128k için yayınlanan 79,4 tekrar üretilemedi; yayınlanan skorlar tek koşu, referans olarak
+  3 seed ortalamamız kullanıldı.
+\item \textbf{Baseline.} TF-IDF baseline scikit-learn sürümüne duyarlı (1.10 ile son-300 82,88; tabloda takımın Colab sonucu).
+\item \textbf{Yapılmayanlar.} head-256 + tail-256 ablation'ı ve TabiBERT (8.192 token) karşılaştırması yapılmadı.
+\end{itemize}
+
+\vfill
+{\footnotesize\color{muted} Bu rapor \texttt{python scripts/make\_results\_pdf.py} ile \texttt{preds/} dosyalarından otomatik üretilir.
+Bootstrap: 2.000 tekrar, random seed 0. Kod: \texttt{github.com/enesodevv/lawbert-gtu}.\par}
+\end{document}
