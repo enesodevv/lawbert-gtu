@@ -1,5 +1,5 @@
-"""Uncased model on egitimde hangi on islemi gordu? Iki tokenizasyonda MLM dogrulugu karsilastirilir.
-python scripts/tokenizer_probe.py data/TurkVerdict/test.jsonl [model ...]   (CPU, ~5 dk)
+"""Which preprocessing did an uncased model see in pretraining? Compares MLM accuracy under two tokenizations.
+python scripts/tokenizer_probe.py data/TurkVerdict/test.jsonl [model ...]   (CPU, ~5 min)
 """
 import json, random, sys
 import torch
@@ -17,7 +17,7 @@ texts = [" ".join(r["text"].replace("[MASK]", " ").split()[:200]) for r in rows[
 
 for name in models:
     mlm = AutoModelForMaskedLM.from_pretrained(name).eval()
-    for label, kw, norm in [("hf-varsayilan", {}, lambda t: t), ("tr", {"strip_accents": False}, turkish_lower)]:
+    for label, kw, norm in [("hf-default", {}, lambda t: t), ("tr", {"strip_accents": False}, turkish_lower)]:
         tok = AutoTokenizer.from_pretrained(name, **kw)
         rng = random.Random(1)
         hit = tot = unk = ntok = 0
@@ -33,4 +33,4 @@ for name in models:
             with torch.no_grad():
                 logits = mlm(input_ids=inp[None], attention_mask=enc["attention_mask"]).logits[0]
             hit += int((logits[pos].argmax(-1) == gold).sum()); tot += len(pos)
-        print(f"{name:45s} {label:14s} MLM top-1 {100*hit/tot:5.1f}%  (n={tot}, token/metin {ntok/len(texts):.0f}, UNK {unk})", flush=True)
+        print(f"{name:45s} {label:14s} MLM top-1 {100*hit/tot:5.1f}%  (n={tot}, tokens/text {ntok/len(texts):.0f}, UNK {unk})", flush=True)

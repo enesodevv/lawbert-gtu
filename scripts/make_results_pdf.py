@@ -1,11 +1,11 @@
-"""Sonuc raporu: LaTeX + vektor grafikler. Butun sayilar preds/ dosyalarindan hesaplanir.
+"""Results report: LaTeX + vector figures. Every number is computed from the files in preds/.
 
-  python scripts/make_results_pdf.py      ->  reports/LawBERT_Sonuclar.pdf
-                                              (kaynak: reports/latex/main.tex, reports/latex/figures/*.pdf)
+  python scripts/make_results_pdf.py      ->  reports/LawBERT_Results.pdf
+                                              (source: reports/latex/main.tex, reports/latex/figures/*.pdf)
 
-Gerekenler: numpy, scikit-learn, matplotlib, BERTurk tokenizer'i (uzunluk analizi) ve
-LaTeX derleyicisi olarak tectonic (https://tectonic-typesetting.github.io; macOS'ta: brew install tectonic).
-Yazi tipleri: Charter (metin) ve Avenir Next (basliklar, grafikler); macOS'ta hazir gelir.
+Needs: numpy, scikit-learn, matplotlib, the BERTurk tokenizer (length analysis) and
+tectonic as the LaTeX compiler (https://tectonic-typesetting.github.io; on macOS: brew install tectonic).
+Fonts: Charter (text) and Avenir Next (headings, figures); both ship with macOS.
 """
 import json
 import re
@@ -30,41 +30,41 @@ NAME = dict(MODELS)
 SHORTNAME = {"berturk": "BERTurk", "bert128k": "128k", "legal": "Legal"}
 STRATS = ["head", "tail"]
 SEEDS = [42, 43, 44]
-PUBLISHED = {("berturk", "head"): 75.3, ("bert128k", "head"): 79.4}   # yazarlarin README'si, tek kosu
-THRESHOLD = 2.0                                                         # onceden sabitlenen karar kurali
+PUBLISHED = {("berturk", "head"): 75.3, ("bert128k", "head"): 79.4}   # authors' README, single run
+THRESHOLD = 2.0                                                         # decision rule fixed in advance
 BOOT_REPS, BOOT_SEED = 2000, 0
 SUPPORT = {"ONAMA": 765, "BOZMA": 554, "GÖNDERME": 476, "RED": 424, "DÜZELTME": 43}
 ABBR = {"ONAMA": "ONA", "BOZMA": "BOZ", "GÖNDERME": "GÖN", "RED": "RED", "DÜZELTME": "DÜZ"}
 
-# palet
+# palette
 INK, MUTED, GRID = "#1F2933", "#6B7684", "#E6EAEF"
 HEAD_C, TAIL_C = "#A9B3BF", "#1D4E89"
 REAL_C, BELOW_C, NONE_C, THR_C = "#1D4E89", "#D9822B", "#9AA4B0", "#C2412D"
 MODEL_C = {"berturk": "#8DB1DD", "bert128k": "#3F72BA", "legal": "#13305A"}
 
 
-# ------------------------------------------------------------------ bicimlendirme
+# ------------------------------------------------------------------ formatting
 def tr(x, d=2):
-    return f"{x:.{d}f}".replace(".", ",")
+    return f"{x:.{d}f}"
 
 
 def tex_sgn(x, d=2):
-    """LaTeX icin isaretli sayi: +1,80 / $-$1,24"""
+    """Signed number for LaTeX: +1.80 / $-$1.24"""
     return ("+" if x >= 0 else "$-$") + tr(abs(x), d)
 
 
 def txt_sgn(x, d=2):
-    """Grafik icin isaretli sayi (unicode eksi)"""
+    """Signed number for figures (unicode minus)"""
     return ("+" if x >= 0 else "\u2212") + tr(abs(x), d)
 
 
 def th(n):
-    """Turkce binlik ayraci: 2262 -> 2.262"""
-    return f"{n:,}".replace(",", ".")
+    """Thousands separator: 2262 -> 2,262"""
+    return f"{n:,}"
 
 
 def tex_pct(x, d=1):
-    return r"\%" + tr(x, d)
+    return tr(x, d) + r"\%"
 
 
 def esc(s):
@@ -72,7 +72,7 @@ def esc(s):
              .replace("#", r"\#").replace("$", r"\$"))
 
 
-# ------------------------------------------------------------------ veriler
+# ------------------------------------------------------------------ data
 def load():
     test, dev = load_split("test"), load_split("dev")
     L = {l: i for i, l in enumerate(EVAL_LABELS)}
@@ -95,15 +95,15 @@ def load():
                 runs[(m, s, seed)] = {"pred": p, "test": score(g, pr), "dev": score(gd, prd)}
     base = {}
     for key, label in [("baseline-majority_head", "Majority class (ONAMA)"),
-                       ("baseline-tfidf300_head", "TF-IDF + LR, ilk 300 kelime"),
-                       ("baseline-tfidf300_tail", "TF-IDF + LR, son 300 kelime")]:
+                       ("baseline-tfidf300_head", "TF-IDF + LR, first 300 words"),
+                       ("baseline-tfidf300_tail", "TF-IDF + LR, last 300 words")]:
         _, g, pr = arr(test, PREDS_DIR / f"{key}_s0.jsonl")
         base[label] = score(g, pr)["macro_f1"]
     return test, gold, runs, base
 
 
 def macro_f1_weighted(W, gold, pred):
-    """W: (tekrar x n) ornek agirliklari. 5 sinif macro-F1 (zero_division=0), x100."""
+    """W: (resamples x n) example weights. 5-class macro-F1 (zero_division=0), x100."""
     G = np.eye(6, dtype=np.float32)[gold][:, :5]
     P = np.eye(6, dtype=np.float32)[pred][:, :5]
     tp, pc, gc = W @ (G * P), W @ P, W @ G
@@ -118,7 +118,7 @@ def comparisons(gold, runs):
     W = np.stack([np.bincount(rng.integers(0, n, n), minlength=n) for _ in range(BOOT_REPS)]).astype(np.float32)
     ones = np.ones((1, n), dtype=np.float32)
     boot = {k: macro_f1_weighted(W, gold, v["pred"]) for k, v in runs.items()}
-    for k, v in runs.items():   # bootstrap'taki F1, resmi skorla ayni olmali
+    for k, v in runs.items():   # the bootstrap F1 must equal the official score
         assert abs(macro_f1_weighted(ones, gold, v["pred"])[0] - v["test"]["macro_f1"]) < 1e-3, k
 
     def seeds(m, s):
@@ -132,7 +132,7 @@ def comparisons(gold, runs):
         overlap = not (min(xa) > max(xb) or min(xb) > max(xa))
         dev = float(np.mean([runs[a + (sd,)]["dev"]["macro_f1"] for sd in SEEDS]) -
                     np.mean([runs[b + (sd,)]["dev"]["macro_f1"] for sd in SEEDS]))
-        verdict = "Gerçek" if abs(delta) >= THRESHOLD and not overlap else ("Eşik altı" if lo > 0 or hi < 0 else "Fark yok")
+        verdict = "Real" if abs(delta) >= THRESHOLD and not overlap else ("Below threshold" if lo > 0 or hi < 0 else "No difference")
         if kind == "window":
             label = NAME[a[0]]
         else:
@@ -187,7 +187,7 @@ def header_only(test, gold, runs):
 
 
 def error_categories():
-    path = ROOT / "docs" / "hata_analizi.md"
+    path = ROOT / "docs" / "error_analysis.md"
     rows = []
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -196,7 +196,7 @@ def error_categories():
     return rows
 
 
-# ------------------------------------------------------------------ grafikler
+# ------------------------------------------------------------------ figures
 def setup_mpl():
     import matplotlib
     matplotlib.use("Agg")
@@ -209,26 +209,26 @@ def setup_mpl():
         "xtick.major.pad": 4, "ytick.major.pad": 6, "text.color": INK, "axes.spines.top": False,
         "axes.spines.right": False, "legend.frameon": False, "pdf.fonttype": 42, "savefig.bbox": "tight",
         "savefig.pad_inches": 0.03})
-    comma = FuncFormatter(lambda v, _: f"{v:g}".replace(".", ",").replace("-", "\u2212"))
+    comma = FuncFormatter(lambda v, _: f"{v:g}".replace("-", "\u2212"))
     return plt, comma
 
 
 def save(fig, name):
     fig.savefig(FIG / f"{name}.pdf")
-    fig.savefig(FIG / f"{name}.png", dpi=110)   # yalnizca hizli onizleme icin
+    fig.savefig(FIG / f"{name}.png", dpi=110)   # quick preview only
 
 
 def fig_main(plt, comma, summ, base):
     by = {(r["model"], r["strat"]): r for r in summ}
     fig, ax = plt.subplots(figsize=(6.3, 2.45))
     order = [m for m, _ in MODELS][::-1]
-    tf_head, tf_tail = base["TF-IDF + LR, ilk 300 kelime"], base["TF-IDF + LR, son 300 kelime"]
+    tf_head, tf_tail = base["TF-IDF + LR, first 300 words"], base["TF-IDF + LR, last 300 words"]
     ax.axvline(tf_tail, color=THR_C, lw=1.0, ls=(0, (4, 2)), alpha=0.85, zorder=1)
     ax.text(tf_tail, len(order) - 0.42, f"TF-IDF tail baseline\n{tr(tf_tail)}", ha="center", va="bottom",
-            fontsize=7, color=THR_C)
+            fontsize=7, color=THR_C, bbox=dict(fc="white", ec="none", pad=1))
     ax.axvline(tf_head, color=THR_C, lw=0.7, ls=(0, (2, 2)), alpha=0.6, zorder=1)
     ax.text(tf_head, len(order) - 0.42, f"TF-IDF head\n{tr(tf_head)}", ha="center", va="bottom", fontsize=7,
-            color=THR_C, alpha=0.8)
+            color=THR_C, bbox=dict(fc="white", ec="none", pad=1))
     for y, m in enumerate(order):
         h, t = by[(m, "head")], by[(m, "tail")]
         ax.annotate("", xy=(t["mean"] - 0.18, y), xytext=(h["mean"] + 0.18, y),
@@ -254,28 +254,28 @@ def fig_main(plt, comma, summ, base):
     ax.grid(axis="x", color=GRID, lw=0.7, zorder=0)
     ax.spines["left"].set_visible(False)
     from matplotlib.lines import Line2D
-    ax.legend(handles=[Line2D([], [], marker="o", ls="", color=HEAD_C, ms=7, label="head-512 (ortalama)"),
-                       Line2D([], [], marker="o", ls="", color=TAIL_C, ms=7, label="tail-512 (ortalama)"),
-                       Line2D([], [], marker="o", ls="", color=MUTED, alpha=0.5, ms=4, label="tek seed"),
-                       Line2D([], [], marker="D", ls="", mfc="white", mec=INK, ms=5, label="yayınlanan (tek koşu)")],
+    ax.legend(handles=[Line2D([], [], marker="o", ls="", color=HEAD_C, ms=7, label="head-512 (mean)"),
+                       Line2D([], [], marker="o", ls="", color=TAIL_C, ms=7, label="tail-512 (mean)"),
+                       Line2D([], [], marker="o", ls="", color=MUTED, alpha=0.5, ms=4, label="single seed"),
+                       Line2D([], [], marker="D", ls="", mfc="white", mec=INK, ms=5, label="published (single run)")],
               loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=4, fontsize=7.3, handletextpad=0.3, columnspacing=1.2)
     save(fig, "main")
     plt.close(fig)
 
 
 def fig_effects(plt, comma, comps):
-    color = {"Gerçek": REAL_C, "Eşik altı": BELOW_C, "Fark yok": NONE_C}
+    color = {"Real": REAL_C, "Below threshold": BELOW_C, "No difference": NONE_C}
     win = [c for c in comps if c["kind"] == "window"]
     mod = [c for c in comps if c["kind"] == "model"]
     rows = [("Reading window: tail − head", None)] + [(None, c) for c in win] + \
-           [("Model: A − B (aynı reading window)", None)] + [(None, c) for c in mod]
+           [("Model: A − B (same reading window)", None)] + [(None, c) for c in mod]
     fig, ax = plt.subplots(figsize=(6.3, 3.35))
     n = len(rows)
     ax.axvspan(-THRESHOLD, THRESHOLD, color="#F3F5F8", lw=0, zorder=0)
     ax.axvline(0, color="#AEB7C2", lw=0.8, zorder=1)
     for t in (-THRESHOLD, THRESHOLD):
         ax.axvline(t, color=THR_C, lw=0.8, ls=(0, (3, 2)), zorder=1)
-    ax.text(0, n - 0.35, f"|Δ| < {tr(THRESHOLD, 0)}: decision rule eşiğinin altı", ha="center", va="bottom",
+    ax.text(0, n - 0.35, f"|Δ| < {tr(THRESHOLD, 0)}: below the decision rule threshold", ha="center", va="bottom",
             fontsize=7, color=THR_C)
     labels = []
     for i, (title, c) in enumerate(rows):
@@ -294,7 +294,7 @@ def fig_effects(plt, comma, comps):
     ax.set_xlim(-3.6, 13.1)
     ax.set_ylim(-0.6, n - 0.05)
     ax.xaxis.set_major_formatter(comma)
-    ax.set_xlabel("Δ macro-F1 (puan) · çubuk: paired bootstrap %95 CI")
+    ax.set_xlabel("Δ macro-F1 (points) · bar: paired bootstrap 95% CI")
     ax.grid(axis="x", color=GRID, lw=0.7, zorder=0)
     ax.spines["left"].set_visible(False)
     from matplotlib.lines import Line2D
@@ -315,23 +315,23 @@ def fig_length(plt, comma, buckets, lens):
             ax.text(bx.get_x() + bx.get_width() / 2, v + (0.35 if v >= 0 else -0.35), txt_sgn(v, 1),
                     ha="center", va="bottom" if v >= 0 else "top", fontsize=6.6, color=INK)
     ax.axhline(0, color="#AEB7C2", lw=0.8)
-    ax.set_ylabel("tail − head\naccuracy farkı (puan)")
+    ax.set_ylabel("tail − head\naccuracy (points)")
     ax.yaxis.set_major_formatter(comma)
     ax.grid(axis="y", color=GRID, lw=0.7, zorder=0)
     ax.spines["bottom"].set_visible(False)
     ax.set_ylim(-2.5, max(b[(m, "tail")] - b[(m, "head")] for b in buckets for m, _ in MODELS) + 3.5)
     ax.legend(loc="upper right", ncol=1, fontsize=7.3)
-    ax.text(0, 3.0, "aynı girdi:\nhead = tail", ha="center", fontsize=6.8, color=MUTED, style="italic")
+    ax.text(0, 3.0, "same input:\nhead = tail", ha="center", fontsize=6.8, color=MUTED, style="italic")
     ns = [b["n"] for b in buckets]
     axn.bar(x, ns, 0.78, color="#D5DCE4", zorder=2)
     for xi, v in zip(x, ns):
-        axn.text(xi, v + max(ns) * 0.06, f"{v} karar", ha="center", va="bottom", fontsize=6.8, color=MUTED)
+        axn.text(xi, v + max(ns) * 0.06, f"{v} decisions", ha="center", va="bottom", fontsize=6.8, color=MUTED)
     axn.set_ylim(0, max(ns) * 1.55)
     axn.set_yticks([])
     axn.spines["left"].set_visible(False)
     axn.set_xticks(x)
-    axn.set_xticklabels([f"{b['name']} token" for b in buckets])
-    axn.set_xlabel("Karar uzunluğu (BERTurk token, [CLS]/[SEP] hariç)")
+    axn.set_xticklabels([f"{b['name']} tokens" for b in buckets])
+    axn.set_xlabel("Decision length (BERTurk tokens, without [CLS]/[SEP])")
     save(fig, "length")
     plt.close(fig)
 
@@ -353,13 +353,13 @@ def fig_perclass(plt, comma, summ):
         g = np.mean([by[(m, "tail")]["per_class"][c] - by[(m, "head")]["per_class"][c] for m, _ in MODELS])
         ax.text(101.5, y, txt_sgn(g, 1), va="center", ha="left", fontsize=7.6, fontweight="bold",
                 color=TAIL_C if g > 1 else MUTED)
-    ax.text(101.5, len(classes) - 0.45, "ort. Δ", ha="left", va="bottom", fontsize=7, color=MUTED)
+    ax.text(101.5, len(classes) - 0.45, "mean Δ", ha="left", va="bottom", fontsize=7, color=MUTED)
     ax.set_yticks(range(len(classes)))
     ax.set_yticklabels([f"{c}  (n={SUPPORT[c]})" for c in classes], fontsize=7.8)
     ax.set_xlim(15, 100)
     ax.set_ylim(-0.6, len(classes) - 0.2)
     ax.xaxis.set_major_formatter(comma)
-    ax.set_xlabel("Per-class F1 (3 seed ortalaması)")
+    ax.set_xlabel("Per-class F1 (3-seed mean)")
     ax.grid(axis="x", color=GRID, lw=0.7, zorder=0)
     ax.spines["left"].set_visible(False)
     from matplotlib.lines import Line2D
@@ -403,13 +403,13 @@ def fig_confusion(plt, gold, runs, seed=42):
             ax.set_title(f"{name} · {s}-512\nmacro-F1 {tr(runs[(m, s, seed)]['test']['macro_f1'])}", fontsize=7.8,
                          color=TAIL_C if s == "tail" else INK, pad=4)
             if col == 0:
-                ax.set_ylabel("gerçek sınıf", fontsize=7, color=MUTED)
+                ax.set_ylabel("true class", fontsize=7, color=MUTED)
             if row == 1:
-                ax.set_xlabel("tahmin", fontsize=7, color=MUTED)
+                ax.set_xlabel("predicted", fontsize=7, color=MUTED)
     cb = fig.colorbar(im, ax=axes, fraction=0.018, pad=0.02)
     cb.outline.set_visible(False)
     cb.ax.tick_params(labelsize=6.5, length=0)
-    cb.set_label("satır içi oran (recall)", fontsize=7, color=MUTED)
+    cb.set_label("share within row (recall)", fontsize=7, color=MUTED)
     save(fig, "confusion")
     plt.close(fig)
 
@@ -447,7 +447,7 @@ PREAMBLE = r"""
 \usepackage{fontspec}
 \setmainfont{Charter}
 \setsansfont{Avenir Next}[BoldFont={Avenir Next Demi Bold}]
-\usepackage[turkish]{babel}
+\usepackage[english]{babel}
 \usepackage{float,microtype,booktabs,graphicx,xcolor,caption,array,enumitem,tabularx,colortbl,multirow}
 \usepackage[most]{tcolorbox}
 \usepackage{titlesec,fancyhdr}
@@ -467,10 +467,10 @@ PREAMBLE = r"""
 \newcommand{\term}[1]{\textit{#1}}
 \renewcommand{\arraystretch}{1.18}
 \pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
-\fancyfoot[L]{\sffamily\scriptsize\color{muted}LawBERT · Takım 5 · GTÜ Doğal Dil İşleme · Aralık 2026}
+\fancyfoot[L]{\sffamily\scriptsize\color{muted}LawBERT · Team 5 · GTU Natural Language Processing · December 2026}
 \fancyfoot[R]{\sffamily\scriptsize\color{muted}\thepage}
 \begin{document}
-\shorthandoff{=}
+\sloppy
 """
 
 
@@ -480,7 +480,7 @@ def tex_tables(summ, base, comps, ho_n, ho, cats, n_test):
     lines = [r"\begin{tabular}{@{}l l r r r r r r r r@{}}", r"\toprule",
              r"\textsf{\bfseries Model} & \textsf{\bfseries Window} & \textsf{\bfseries s42} & \textsf{\bfseries s43} & "
              r"\textsf{\bfseries s44} & \textsf{\bfseries Mean $\pm$ SD} & \textsf{\bfseries Range} & "
-             r"\textsf{\bfseries Acc.} & \textsf{\bfseries Dev} & \textsf{\bfseries Yayın} \\", r"\midrule"]
+             r"\textsf{\bfseries Acc.} & \textsf{\bfseries Dev} & \textsf{\bfseries Publ.} \\", r"\midrule"]
     for i, (m, name) in enumerate(MODELS):
         for s in STRATS:
             r = by[(m, s)]
@@ -494,25 +494,25 @@ def tex_tables(summ, base, comps, ho_n, ho, cats, n_test):
             lines.append(row + r" \\")
         if i < len(MODELS) - 1:
             lines.append(r"\addlinespace[2pt]")
-    lines += [r"\midrule", r"\multicolumn{10}{@{}l}{\textsf{\footnotesize\color{muted}Baselines (eğitimsiz / klasik)}} \\"]
+    lines += [r"\midrule", r"\multicolumn{10}{@{}l}{\textsf{\footnotesize\color{muted}Baselines (no encoder)}} \\"]
     for name, v in base.items():
         lines.append(rf"\multicolumn{{5}}{{@{{}}l}}{{\color{{muted}}{esc(name)}}} & \color{{muted}}{tr(v)} & & & & \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     t_main = "\n".join(lines)
 
-    vc = {"Gerçek": "accent", "Eşik altı": "below", "Fark yok": "none"}
+    vc = {"Real": "accent", "Below threshold": "below", "No difference": "none"}
     lines = [r"\begin{tabular}{@{}l r l c c r l@{}}", r"\toprule",
-             r"\textsf{\bfseries Karşılaştırma} & \textsf{\bfseries $\Delta$} & \textsf{\bfseries \%95 CI} & "
+             r"\textsf{\bfseries Comparison} & \textsf{\bfseries $\Delta$} & \textsf{\bfseries 95\% CI} & "
              r"\textsf{\bfseries Seed ranges} & \textsf{\bfseries $|\Delta|\geq 2$} & \textsf{\bfseries Dev $\Delta$} & "
-             r"\textsf{\bfseries Sonuç} \\", r"\midrule",
+             r"\textsf{\bfseries Verdict} \\", r"\midrule",
              r"\multicolumn{7}{@{}l}{\textsf{\footnotesize\bfseries\color{muted}Reading window: tail-512 $-$ head-512}} \\"]
     for c in comps:
         if c["kind"] == "model" and c is next(x for x in comps if x["kind"] == "model"):
             lines += [r"\addlinespace[2pt]",
-                      r"\multicolumn{7}{@{}l}{\textsf{\footnotesize\bfseries\color{muted}Model: A $-$ B, aynı reading window}} \\"]
+                      r"\multicolumn{7}{@{}l}{\textsf{\footnotesize\bfseries\color{muted}Model: A $-$ B, same reading window}} \\"]
         lab = c["label"].replace("−", "$-$")
         lines.append(f"{lab} & {tex_sgn(c['delta'])} & [{tex_sgn(c['lo'])}, {tex_sgn(c['hi'])}] & "
-                     f"{'çakışıyor' if c['overlap'] else 'ayrık'} & {'evet' if abs(c['delta']) >= THRESHOLD else 'hayır'} & "
+                     f"{'overlap' if c['overlap'] else 'separate'} & {'yes' if abs(c['delta']) >= THRESHOLD else 'no'} & "
                      f"{tex_sgn(c['dev'])} & \\textcolor{{{vc[c['verdict']]}}}{{\\textbf{{{c['verdict']}}}}} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     t_cmp = "\n".join(lines)
@@ -520,7 +520,7 @@ def tex_tables(summ, base, comps, ho_n, ho, cats, n_test):
     lines = [r"\begin{tabular}{@{}l r r r r@{}}", r"\toprule",
              r" & \multicolumn{2}{c}{\textsf{\bfseries head-512}} & \multicolumn{2}{c}{\textsf{\bfseries tail-512}} \\",
              r"\cmidrule(lr){2-3}\cmidrule(l){4-5}",
-             r"\textsf{\bfseries Model} & \textsf{header-only} & \textsf{diğer} & \textsf{header-only} & \textsf{diğer} \\",
+             r"\textsf{\bfseries Model} & \textsf{header-only} & \textsf{rest} & \textsf{header-only} & \textsf{rest} \\",
              r"\midrule"]
     for m, name in MODELS:
         lines.append(f"{name} & {tex_pct(ho[(m, 'head')][0])} & {tex_pct(ho[(m, 'head')][1])} & "
@@ -531,7 +531,7 @@ def tex_tables(summ, base, comps, ho_n, ho, cats, n_test):
     t_cat = ""
     if cats:
         lines = [r"\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X r l@{}}", r"\toprule",
-                 r"\textsf{\bfseries Kod} & \textsf{\bfseries Kategori} & \textsf{\bfseries n} & \textsf{\bfseries Örnek doc\_id} \\",
+                 r"\textsf{\bfseries Code} & \textsf{\bfseries Category} & \textsf{\bfseries n} & \textsf{\bfseries Example doc\_id} \\",
                  r"\midrule"]
         for c in cats:
             lines.append(f"{esc(c[0])} & {esc(c[1])} & {esc(c[2])} & \\texttt{{\\small {esc(c[3])}}} \\\\")
@@ -548,7 +548,7 @@ def build_tex(summ, base, comps, buckets, lens, ho_n, ho, cats, gold, runs):
     lt = next(c for c in mod if c["a"] == ("legal", "tail") and c["b"] == ("bert128k", "tail"))
     best = max(summ, key=lambda r: r["mean"])
     big = max(mod, key=lambda c: abs(c["delta"]))
-    tf_tail = base["TF-IDF + LR, son 300 kelime"]
+    tf_tail = base["TF-IDF + LR, last 300 words"]
     t_main, t_cmp, t_ho, t_cat = tex_tables(summ, base, comps, ho_n, ho, cats, len(gold))
     short_b, long_b, mid = buckets[0], buckets[-1], buckets[1:-1]
     mid_g = [b[(m, "tail")] - b[(m, "head")] for b in mid for m, _ in MODELS]
@@ -560,182 +560,183 @@ def build_tex(summ, base, comps, buckets, lens, ho_n, ho, cats, gold, runs):
         h = confusion_matrix(gold, runs[(m, "head", 42)]["pred"], labels=range(5))
         t = confusion_matrix(gold, runs[(m, "tail", 42)]["pred"], labels=range(5))
         conf.append(f"\\item \\textbf{{{name}}}: BOZMA$\\to$ONAMA {h[B, O]} $\\to$ {t[B, O]}, "
-                    f"ONAMA$\\to$BOZMA {h[O, B]} $\\to$ {t[O, B]}, DÜZELTME doğru {h[D, D]} $\\to$ {t[D, D]}")
+                    f"ONAMA$\\to$BOZMA {h[O, B]} $\\to$ {t[O, B]}, DÜZELTME correct {h[D, D]} $\\to$ {t[D, D]}")
     dev_win = ", ".join(tex_sgn(c["dev"]) for c in win)
 
     body = rf"""
-{{\sffamily\bfseries\fontsize{{24}}{{28}}\selectfont LawBERT: Sonuç Raporu\par}}
+{{\sffamily\bfseries\fontsize{{24}}{{28}}\selectfont LawBERT: Results Report\par}}
 \vspace{{3pt}}
-{{\sffamily\color{{muted}} Reading window mı, domain pretraining mi? TurkVerdict (maskeli test seti, {th(len(gold))} Yargıtay kararı) · 3 model $\times$ 2 reading window $\times$ 3 seed\par}}
+{{\sffamily\color{{muted}} Reading window or domain pretraining? TurkVerdict (masked test set, {th(len(gold))} court decisions) · 3 models $\times$ 2 reading windows $\times$ 3 seeds\par}}
 \vspace{{8pt}}
 
 \begin{{tcolorbox}}[enhanced,colback=keybg,colframe=keybg,boxrule=0pt,arc=2pt,left=10pt,right=10pt,top=7pt,bottom=7pt,
   borderline west={{2.5pt}}{{0pt}}{{accent}}]
-{{\sffamily\bfseries\small ÖZET}}\par\vspace{{2pt}}
+{{\sffamily\bfseries\small SUMMARY}}\par\vspace{{2pt}}
 \begin{{itemize}}[leftmargin=12pt,itemsep=3pt]
-\item \textbf{{Reading window belirleyici.}} tail-512, head-512'yi üç modelde de {tex_sgn(min(c['delta'] for c in win))} ile
-  {tex_sgn(max(c['delta'] for c in win))} macro-F1 puanı geçiyor. Seed aralıkları ayrık; önceden sabitlenen
-  \term{{decision rule}}'u (en az {tr(THRESHOLD, 0)} puan ve çakışmayan aralıklar) rahatça geçiyor.
-\item \textbf{{Domain pretraining etkisi küçük ve kararsız.}} Temiz karşılaştırma BERTurk-Legal $-$ BERT-TR-128k (tail):
-  {tex_sgn(lt['delta'])} puan, \%95 CI [{tex_sgn(lt['lo'])}, {tex_sgn(lt['hi'])}]. {tr(THRESHOLD, 0)} puanlık
-  \term{{threshold}}'un altında ve \term{{dev set}}'te yönü ters ({tex_sgn(lt['dev'])}). Hiçbir model farkı {tex_sgn(big['delta'])} puanı aşmıyor.
-\item \textbf{{Mekanizma: truncation.}} 510 token'dan kısa kararlarda head ve tail aynı metni okuyor ve fark sıfıra yakın
-  ({gain(short_b)}). Kazanç tamamen kesilen kararlardan geliyor ({tex_sgn(min(mid_g), 1)} ile {tex_sgn(max(mid_g), 1)} puan).
-\item \textbf{{En iyi yapılandırma:}} {NAME[best['model']]} {best['strat']}-512, {tr(best['mean'])} $\pm$ {tr(best['sd'])}.
-  Basit TF-IDF tail \term{{baseline}} {tr(tf_tail)}; BERTurk ve BERT-TR-128k tail bu seviyede kalıyor.
-\item \textbf{{Reproduction:}} BERTurk head-512 için yayınlanan 75,3, {tr(by[('berturk', 'head')]['mean'])} ile tutturuldu;
-  BERT-TR-128k için yayınlanan 79,4 tekrar üretilemedi ({tr(by[('bert128k', 'head')]['mean'])}).
+\item \textbf{{The reading window decides.}} tail-512 beats head-512 by {tex_sgn(min(c['delta'] for c in win))} to
+  {tex_sgn(max(c['delta'] for c in win))} macro-F1 points for all three models. The seed ranges do not overlap, so the
+  \term{{decision rule}} fixed in advance (at least {tr(THRESHOLD, 0)} points and non-overlapping ranges) is clearly met.
+\item \textbf{{The effect of domain pretraining is small and unstable.}} The clean comparison is BERTurk-Legal $-$ BERT-TR-128k (tail):
+  {tex_sgn(lt['delta'])} points, 95\% CI [{tex_sgn(lt['lo'])}, {tex_sgn(lt['hi'])}]. This is below the {tr(THRESHOLD, 0)}-point
+  \term{{threshold}}, and the sign flips on the \term{{dev set}} ({tex_sgn(lt['dev'])}). No model difference exceeds {tex_sgn(big['delta'])} points.
+\item \textbf{{Mechanism: truncation.}} For decisions of up to 510 tokens, head and tail read the same text and the difference is close to zero
+  ({gain(short_b)}). The gain comes from the decisions that are cut ({tex_sgn(min(mid_g), 1)} to {tex_sgn(max(mid_g), 1)} points for 511--2048 tokens).
+\item \textbf{{Best configuration:}} {NAME[best['model']]} {best['strat']}-512, {tr(best['mean'])} $\pm$ {tr(best['sd'])}.
+  The simple TF-IDF tail \term{{baseline}} scores {tr(tf_tail)}; BERTurk and BERT-TR-128k with tail stay at that level.
+\item \textbf{{Reproduction:}} the published 75.3 for BERTurk head-512 was matched ({tr(by[('berturk', 'head')]['mean'])});
+  the published 79.4 for BERT-TR-128k was not ({tr(by[('bert128k', 'head')]['mean'])}).
 \end{{itemize}}
 \end{{tcolorbox}}
 
-\section{{Deney düzeni}}
+\section{{Experimental setup}}
 \begin{{itemize}}
-\item \textbf{{Veri:}} TurkishLegalBench / TurkVerdict, Zenodo 10.5281/zenodo.20680163 (Haziran 2026), CC BY-NC-SA 4.0.
-  Train 18.090, dev 2.262, test {th(len(gold))}. Bu sürümde hüküm ifadesi her kararda \texttt{{[MASK]}} ile silinmiş;
-  model sonucu \term{{reasoning}}'den tahmin ediyor.
-\item \textbf{{Modeller:}} BERTurk (\texttt{{dbmdz/bert-base-turkish-cased}}), BERT-TR-128k
-  (\texttt{{dbmdz/bert-base-turkish-128k-uncased}}) ve BERTurk-Legal (\texttt{{KocLab-Bilkent/BERTurk-Legal}};
-  BERT-TR-128k üzerine hukuk metinleriyle sürdürülmüş \term{{domain pretraining}}).
-\item \textbf{{Reading window:}} \term{{head-512}} kararın ilk 510 içerik token'ını, \term{{tail-512}} son 510 token'ını okur
-  (\texttt{{truncation\_side="left"}}). Diğer her şey sabit.
-\item \textbf{{Eğitim:}} Yazarların ayarları: 3 epoch, lr $2\cdot10^{{-5}}$, efektif batch 16, weight decay 0,01, en iyi
-  \term{{checkpoint}} dev macro-F1'e göre. Seed 42, 43, 44; Colab Tesla T4.
-\item \textbf{{Metrik:}} 5 sınıf üzerinden \term{{macro-F1}} (DÜŞME'nin testte örneği yok), 3 seed için ortalama $\pm$ standart sapma.
+\item \textbf{{Data:}} TurkishLegalBench / TurkVerdict, Zenodo 10.5281/zenodo.20680163 (June 2026), CC BY-NC-SA 4.0.
+  Train 18,090, dev 2,262, test {th(len(gold))}. In this release the ruling phrase of every decision is replaced by \texttt{{[MASK]}};
+  the model predicts the outcome from the \term{{reasoning}}.
+\item \textbf{{Models:}} BERTurk (\texttt{{dbmdz/\allowbreak bert-base-\allowbreak turkish-cased}}), BERT-TR-128k
+  (\texttt{{dbmdz/\allowbreak bert-base-\allowbreak turkish-\allowbreak 128k-uncased}}) and BERTurk-Legal (\texttt{{KocLab-Bilkent/\allowbreak BERTurk-Legal}};
+  BERT-TR-128k with continued \term{{domain pretraining}} on legal text).
+\item \textbf{{Reading window:}} \term{{head-512}} reads the first 510 content tokens of a decision, \term{{tail-512}} the last 510
+  (\texttt{{truncation\_\allowbreak side="left"}}). Everything else is fixed.
+\item \textbf{{Training:}} the dataset authors' settings: 3 epochs, lr $2\cdot10^{{-5}}$, effective batch 16, weight decay 0.01, best
+  \term{{checkpoint}} by dev macro-F1. Seeds 42, 43, 44; Colab Tesla T4.
+\item \textbf{{Metric:}} \term{{macro-F1}} over 5 classes (DÜŞME has no test examples), mean $\pm$ standard deviation over 3 seeds.
 \end{{itemize}}
 
-\section{{Ana sonuçlar}}
+\section{{Main results}}
 \begin{{table}}[H]
 \centering\small
-\caption{{Test macro-F1. Her yapılandırma 3 seed ile eğitildi. Acc.: accuracy; Dev: dev set macro-F1 (3 seed ortalaması);
-Yayın: yazarların README'sindeki tek koşu (head-512). En iyi satır kalın.}}
+\caption{{Test macro-F1. Each configuration was trained with 3 seeds. Acc.: accuracy; Dev: dev set macro-F1 (both 3-seed means);
+Publ.: single run in the authors' README (head-512). Best row in bold.}}
 {t_main}
 \end{{table}}
 
 \begin{{figure}}[H]
 \centering
 \includegraphics[width=\linewidth]{{figures/main.pdf}}
-\caption{{Her model için head-512 $\to$ tail-512. Büyük noktalar 3 seed ortalaması, küçük noktalar tek tek seed'ler.
-Okun üzerindeki sayı reading window etkisi. Kırmızı çizgiler TF-IDF \term{{baseline}}'ları.}}
+\caption{{head-512 $\to$ tail-512 for each model. Large dots are 3-seed means, small dots are single seeds.
+The number above each arrow is the reading window effect. Red lines are the TF-IDF \term{{baselines}}.}}
 \end{{figure}}
 
-Reading window etkisi üç modelde neredeyse aynı büyüklükte (+7--8 puan) ve en büyük model farkının dört katından fazla.
-Model sıralaması (Legal $>$ 128k $\approx$ BERTurk) iki pencerede de aynı, ama aradaki farklar seed'ler arası oynamaya yakın.
+The reading window effect is almost the same size for all three models (+7--8 points) and about four times the largest model difference.
+The model ranking (Legal $>$ 128k $\approx$ BERTurk) is the same in both windows, but the gaps are close to the variation between seeds.
 
-\section{{Fark gerçek mi?}}
-Proje önerisindeki \term{{decision rule}} deneylerden önce sabitlendi: bir fark ancak \textbf{{en az {tr(THRESHOLD, 0)} macro-F1 puanı}}
-ise \textbf{{ve}} üç seed'in min--max aralıkları \textbf{{çakışmıyorsa}} gerçek sayılır. Ek olarak \term{{paired bootstrap}} yapıldı:
-test kararları {th(BOOT_REPS)} kez yeniden örneklendi; her örneklemde aynı seed'li iki koşunun farkı alınıp 3 seed üzerinden
-ortalandı. Böylece hem test örneklemindeki belirsizlik hem seed oynaması hesaba katılıyor.
+\section{{Are the differences real?}}
+The \term{{decision rule}} in the project proposal was fixed before the experiments: a difference counts as real only if it is
+\textbf{{at least {tr(THRESHOLD, 0)} macro-F1 points}} \textbf{{and}} the min--max ranges of the three seeds \textbf{{do not overlap}}.
+In addition we ran a \term{{paired bootstrap}}: the test decisions were resampled {th(BOOT_REPS)} times; in each resample the
+difference between the two runs with the same seed was taken and averaged over the 3 seeds. The intervals therefore reflect the
+uncertainty of the test sample; the variation between seeds is covered by the range condition.
 
 \begin{{figure}}[H]
 \centering
 \includegraphics[width=\linewidth]{{figures/effects.pdf}}
-\caption{{Farklar ve \%95 \term{{confidence interval}}'ları. Gri bant, {tr(THRESHOLD, 0)} puanlık eşiğin altında kalan bölge.}}
+\caption{{Differences with 95\% \term{{confidence intervals}}. The grey band is the region below the {tr(THRESHOLD, 0)}-point threshold.}}
 \end{{figure}}
 
 \begin{{table}}[H]
 \centering\small
-\caption{{Karar kuralının uygulanması. \textcolor{{accent}}{{\textbf{{Gerçek}}}}: iki koşul da sağlanıyor.
-\textcolor{{below}}{{\textbf{{Eşik altı}}}}: CI sıfırı içermiyor ama fark {tr(THRESHOLD, 0)} puanın altında ya da aralıklar çakışıyor.
-\textcolor{{none}}{{\textbf{{Fark yok}}}}: CI sıfırı içeriyor.}}
+\caption{{Applying the decision rule. \textcolor{{accent}}{{\textbf{{Real}}}}: both conditions hold.
+\textcolor{{below}}{{\textbf{{Below threshold}}}}: the CI excludes zero, but the difference is under {tr(THRESHOLD, 0)} points or the ranges overlap.
+\textcolor{{none}}{{\textbf{{No difference}}}}: the CI includes zero.}}
 {t_cmp}
 \end{{table}}
 
-\textbf{{Yorum.}} Reading window etkisi kuralı her modelde açık farkla geçiyor; CI'ların alt sınırı bile eşiğin üstünde.
-Domain pretraining'in tail'deki üstünlüğü (BERTurk-Legal $-$ BERT-TR-128k, {tex_sgn(lt['delta'])}) tutarlı yönde fakat eşiğin
-altında ve dev set'te tersine dönüyor ({tex_sgn(lt['dev'])}). Raporda ``küçük ve kararsız bir domain pretraining etkisi''
-olarak yazılmalı; kesin bir üstünlük olarak değil.
+\textbf{{Reading the table.}} The reading window effect passes the rule by a wide margin for every model; even the lower CI bounds are above the threshold.
+The advantage of domain pretraining with tail (BERTurk-Legal $-$ BERT-TR-128k, {tex_sgn(lt['delta'])}) is below the threshold
+and reverses on the dev set ({tex_sgn(lt['dev'])}). It should be reported as ``a small and unstable effect of domain pretraining'',
+not as a definite advantage.
 
-\section{{Kazanç nereden geliyor?}}
-\subsection{{Karar uzunluğu ve truncation}}
-Test kararları BERTurk tokenizer'ıyla ölçülen uzunluğa göre gruplandı (medyan {int(np.median(lens))} token;
-kararların {tex_pct(100 * (lens > 510).mean())}'i 510 token'dan uzun). 510 token'dan kısa bir kararda head-512 ve tail-512 modele
-aynı metni verir; kazanç orada sıfır olmalı, kesilen kararlarda ortaya çıkmalı.
+\section{{Where does the gain come from?}}
+\subsection{{Decision length and truncation}}
+Test decisions were grouped by length, measured with the BERTurk tokenizer (median {int(np.median(lens))} tokens;
+{tex_pct(100 * (lens > 510).mean())} of the decisions are longer than 510 tokens). For a decision of up to 510 tokens, head-512 and tail-512 give the model
+the same text, so the gain should be zero there and appear in the decisions that are cut.
 
 \begin{{figure}}[H]
 \centering
 \includegraphics[width=\linewidth]{{figures/length.pdf}}
-\caption{{Uzunluk grubuna göre tail $-$ head accuracy farkı (3 seed ortalaması). Alt panel: gruptaki karar sayısı.}}
+\caption{{Accuracy difference tail $-$ head by length group (3-seed mean). Lower panel: number of decisions in the group.}}
 \end{{figure}}
 
-Kısa kararlarda ({short_b['n']} karar) fark {gain(short_b)} puan, yani sıfıra yakın; buradaki küçük oynama aynı girdi üzerinde
-farklı eğitilmiş modellerden geliyor. 511--2048 token arasında kazanç {tex_sgn(min(mid_g), 1)} ile {tex_sgn(max(mid_g), 1)} puan.
-En uzun grupta ({long_b['n']} karar) {gain(long_b)} puana düşüyor; çok uzun kararlarda son 510 token da gerekçenin yalnızca
-bir kısmını kapsıyor olabilir. Etkiyi model değil, \textbf{{girdi seçimi}} yapıyor.
+For short decisions ({short_b['n']}) the difference is {gain(short_b)} points, i.e.\ close to zero; the small variation comes from
+separately trained models reading the same input. Between 511 and 2048 tokens the gain is {tex_sgn(min(mid_g), 1)} to {tex_sgn(max(mid_g), 1)} points.
+In the longest group ({long_b['n']} decisions) it drops to {gain(long_b)} points; in very long decisions even the last 510 tokens may cover
+only part of the reasoning. The effect comes from \textbf{{input selection}}, not from the model.
 
 \subsection{{Per-class F1}}
 \begin{{figure}}[H]
 \centering
 \includegraphics[width=\linewidth]{{figures/perclass.pdf}}
-\caption{{Sınıf bazında F1, head-512 (boş daire) $\to$ tail-512 (dolu daire). Sağdaki sayı, üç modelin ortalama kazancı.}}
+\caption{{F1 per class, head-512 (open circle) $\to$ tail-512 (filled circle). The number on the right is the mean gain over the three models.}}
 \end{{figure}}
 
-Kazanç en çok BOZMA ve DÜZELTME'de; bu sınıflarda uzun karar oranı yüksek. GÖNDERME kararları çoğunlukla kısa olduğundan
-neredeyse hiç değişmiyor. DÜZELTME F1'i head'de {tr(min(dz[(m, 'head')] for m, _ in MODELS), 1)}--{tr(max(dz[(m, 'head')] for m, _ in MODELS), 1)},
-tail'de {tr(min(dz[(m, 'tail')] for m, _ in MODELS), 1)}--{tr(max(dz[(m, 'tail')] for m, _ in MODELS), 1)}; hâlâ en zayıf sınıf
-ve yalnızca {SUPPORT['DÜZELTME']} test örneği olduğu için skoru oynak.
+The gain is largest for BOZMA and DÜZELTME, where long decisions are common. GÖNDERME decisions are mostly short and
+hardly change. DÜZELTME F1 is {tr(min(dz[(m, 'head')] for m, _ in MODELS), 1)}--{tr(max(dz[(m, 'head')] for m, _ in MODELS), 1)} with head and
+{tr(min(dz[(m, 'tail')] for m, _ in MODELS), 1)}--{tr(max(dz[(m, 'tail')] for m, _ in MODELS), 1)} with tail; it is still the weakest class,
+and its score is volatile because there are only {SUPPORT['DÜZELTME']} test examples.
 
 \section{{Confusion matrix}}
 \begin{{figure}}[H]
 \centering
 \includegraphics[width=\linewidth]{{figures/confusion.pdf}}
-\caption{{Seed 42 \term{{confusion matrix}}'leri. Satır: gerçek sınıf, sütun: tahmin. Hücrede karar sayısı; renk satır içi oran
-(recall). Üst sıra head-512, alt sıra tail-512.}}
+\caption{{\term{{Confusion matrices}} for seed 42. Rows: true class, columns: predicted class. Cells show the number of decisions; colour is the share within the row
+(recall). Top row head-512, bottom row tail-512.}}
 \end{{figure}}
 
-En sık hata \textbf{{BOZMA ile ONAMA'nın karışması}}. tail-512 bunu her modelde belirgin şekilde azaltıyor (head $\to$ tail, seed 42):
+The most frequent error is \textbf{{confusion between BOZMA and ONAMA}}. tail-512 clearly reduces it for every model (head $\to$ tail, seed 42):
 \begin{{itemize}}
 {chr(10).join(conf)}
 \end{{itemize}}
 
-\section{{Dev ve test tutarlılığı}}
+\section{{Dev and test consistency}}
 \begin{{minipage}}[c]{{0.5\linewidth}}
 \includegraphics[width=\linewidth]{{figures/devtest.pdf}}
 \end{{minipage}}\hfill
 \begin{{minipage}}[c]{{0.46\linewidth}}\small
-Her nokta bir koşu (18 koşu). Reading window etkisi dev set'te de aynı büyüklükte: {dev_win} puan (BERTurk, BERT-TR-128k,
-BERTurk-Legal). Bu, etkinin test setine özgü olmadığını gösteriyor.\par\medskip
-Model sıralaması ise dev'de değişiyor: tail'de BERT-TR-128k dev'de en iyi, test'te BERTurk-Legal. Model farklarının
-güvenilir olmadığının bir başka işareti.
+Each dot is one run (18 runs). The reading window effect has a similar size on the dev set: {dev_win} points (BERTurk, BERT-TR-128k,
+BERTurk-Legal). The effect is therefore not specific to the test set.\par\medskip
+The model ranking does change on dev: with tail, BERT-TR-128k is best on dev and BERTurk-Legal on test. This is another sign
+that the model differences are not reliable.
 \end{{minipage}}
 
 \section{{Error analysis}}
-\subsection{{Header-only kararlar}}
-Test setinin {ho_n} kararı ({tex_pct(100 * ho_n / len(gold))}) 60 kelimeden kısa ve tek \texttt{{[MASK]}} içeriyor: maskeleme
-kararın gövdesini silmiş, geriye yalnızca daire, esas no ve mahkeme bilgisi kalmış. Bu kararlarda metinde bilgi yok;
-ne domain pretraining ne reading window yardım ediyor.
+\subsection{{Header-only decisions}}
+{ho_n} test decisions ({tex_pct(100 * ho_n / len(gold))}) have fewer than 60 words and a single \texttt{{[MASK]}}: masking removed
+the body of the decision and left only the chamber, case number and court. The text holds almost no information about the outcome;
+neither domain pretraining nor the reading window helps.
 
 \begin{{table}}[H]
 \centering\small
-\caption{{Accuracy: header-only kararlar ve diğerleri (3 seed ortalaması).}}
+\caption{{Accuracy on header-only decisions and on the rest (3-seed mean).}}
 {t_ho}
 \end{{table}}
 
-\subsection{{Hata kategorileri}}
-BERTurk tail-512 (seed 42) testte 199 hata yapıyor. Bunlardan rastgele 30'u okunup kategorilere ayrıldı
-(\texttt{{docs/hata\_analizi.md}}). Kategoriler tek okumayla verildi; ikinci bir kişinin kontrol etmesi gerekiyor.
+\subsection{{Error categories}}
+BERTurk tail-512 (seed 42) makes 199 errors on the test set. A random sample of 30 was read and sorted into categories
+(\texttt{{docs/error\_analysis.md}}). The categories were assigned in a single pass by an AI assistant (Claude) and still need to be checked by a team member.
 
 \begin{{table}}[H]
 \centering\small
-\caption{{30 hatalık örneklemin kategorileri.}}
+\caption{{Categories of the 30 sampled errors.}}
 {t_cat}
 \end{{table}}
 
-\section{{Sınırlılıklar}}
+\section{{Limitations}}
 \begin{{itemize}}
-\item \textbf{{Maskeli veri.}} tail-512 hükmün kendisini değil, hükümden hemen önceki gerekçeyi okuyor. Maskesiz eski sürümde
-  (Zenodo, Şubat 2026) etki farklı büyüklükte olabilir.
-\item \textbf{{Kontrollü karşılaştırma.}} BERTurk-Legal, BERT-TR-128k üzerine kurulu; domain pretraining'in temiz karşılaştırması
-  BERT-TR-128k ile. BERTurk farklı vocabulary ve casing taşıdığı için ikincil.
-\item \textbf{{Reproduction.}} BERT-TR-128k için yayınlanan 79,4 tekrar üretilemedi; yayınlanan skorlar tek koşu, referans olarak
-  3 seed ortalamamız kullanıldı.
-\item \textbf{{Baseline.}} TF-IDF baseline scikit-learn sürümüne duyarlı (1.10 ile son-300 82,88; tabloda takımın Colab sonucu).
-\item \textbf{{Yapılmayanlar.}} head-256 + tail-256 ablation'ı ve TabiBERT (8.192 token) karşılaştırması yapılmadı.
+\item \textbf{{Masked data.}} tail-512 reads the reasoning just before the ruling, not the ruling itself. On the older unmasked release
+  (Zenodo, February 2026) the effect may have a different size.
+\item \textbf{{Controlled comparison.}} BERTurk-Legal is built on BERT-TR-128k, so that is the clean comparison for domain pretraining.
+  BERTurk is secondary because its vocabulary and casing differ.
+\item \textbf{{Reproduction.}} The published 79.4 for BERT-TR-128k could not be reproduced; published scores are single runs, and our
+  3-seed means are used as the reference.
+\item \textbf{{Baseline.}} The TF-IDF baseline depends on the scikit-learn version (1.10 gives 82.88 for the last 300 words; the table shows the original run).
+\item \textbf{{Not done.}} The head-256 + tail-256 ablation and the comparison with TabiBERT (8,192 tokens) were not run.
 \end{{itemize}}
 
 \vfill
-{{\footnotesize\color{{muted}} Bu rapor \texttt{{python scripts/make\_results\_pdf.py}} ile \texttt{{preds/}} dosyalarından otomatik üretilir.
-Bootstrap: {th(BOOT_REPS)} tekrar, random seed {BOOT_SEED}. Kod: \texttt{{github.com/enesodevv/lawbert-gtu}}.\par}}
+{{\footnotesize\color{{muted}} This report is generated from the files in \texttt{{preds/}} by \texttt{{python scripts/make\_results\_pdf.py}}.
+Bootstrap: {th(BOOT_REPS)} resamples, random seed {BOOT_SEED}. Code: \texttt{{github.com/enesodevv/lawbert-gtu}}.\par}}
 \end{{document}}
 """
     return PREAMBLE + body
@@ -746,11 +747,11 @@ def compile_tex(tex):
     (TEX / "main.tex").write_text(tex, encoding="utf-8")
     exe = shutil.which("tectonic")
     if not exe:
-        sys.exit("tectonic bulunamadı. macOS: brew install tectonic  (reports/latex/main.tex yazıldı)")
+        sys.exit("tectonic not found. macOS: brew install tectonic  (reports/latex/main.tex was written)")
     res = subprocess.run([exe, "-X", "compile", "main.tex"], cwd=TEX, capture_output=True, text=True)
     if res.returncode != 0:
         sys.exit(res.stdout[-3000:] + res.stderr[-3000:])
-    shutil.copy(TEX / "main.pdf", OUT / "LawBERT_Sonuclar.pdf")
+    shutil.copy(TEX / "main.pdf", OUT / "LawBERT_Results.pdf")
 
 
 def main():
@@ -771,7 +772,7 @@ def main():
     compile_tex(build_tex(summ, base, comps, buckets, lens, ho_n, ho, cats, gold, runs))
     for c in comps:
         print(f"{c['label']:28s} {c['delta']:+6.2f}  [{c['lo']:+.2f}, {c['hi']:+.2f}]  dev {c['dev']:+.2f}  {c['verdict']}")
-    print("->", OUT / "LawBERT_Sonuclar.pdf")
+    print("->", OUT / "LawBERT_Results.pdf")
 
 
 if __name__ == "__main__":

@@ -1,11 +1,11 @@
-"""Yazarlarin train_classification.py'sinin duzenlenmis hali (hiperparametreler AYNI:
-lr 2e-5, efektif batch 16, 3 epoch, weight decay 0.01, en iyi model dev macro-F1'e gore).
-Eklenenler: --strategy head|tail|ht, --seed, dev_masked.jsonl, tahmin kaydi, grad-accum.
+"""Adapted from the authors' train_classification.py (SAME hyperparameters:
+lr 2e-5, effective batch 16, 3 epochs, weight decay 0.01, best model by dev macro-F1).
+Added: --strategy head|tail|ht, --seed, dev_masked.jsonl, saved predictions, grad-accum.
 
-Ornek:
+Examples:
   python -m lawbert.train --model berturk --strategy head --seed 42
   python -m lawbert.train --model berturk --strategy tail --seed 42 --batch-size 4 --grad-accum 4   # 4 GB GPU
-  python -m lawbert.train --model berturk --strategy tail --seed 42 --max-train 500 --epochs 1 --out preds_smoke  # hizli deneme
+  python -m lawbert.train --model berturk --strategy tail --seed 42 --max-train 500 --epochs 1 --out preds_smoke  # smoke test
 """
 import argparse
 import datetime
@@ -23,18 +23,18 @@ from .reading import encode
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", default="berturk", help=f"{list(MODELS)} veya HF model adi")
+    ap.add_argument("--model", default="berturk", help=f"{list(MODELS)} or a HF model name")
     ap.add_argument("--strategy", choices=STRATEGIES, default="head")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--batch-size", type=int, default=config.EFFECTIVE_BATCH)
-    ap.add_argument("--grad-accum", type=int, default=1, help="batch-size x grad-accum = 16 olmali")
+    ap.add_argument("--grad-accum", type=int, default=1, help="batch-size x grad-accum should be 16")
     ap.add_argument("--epochs", type=int, default=config.EPOCHS)
     ap.add_argument("--max-length", type=int, default=config.MAX_LENGTH)
-    ap.add_argument("--data-dir", default=None, help="varsayilan: data.find_data_dir()")
-    ap.add_argument("--out", default=str(config.PREDS_DIR), help="tahmin klasoru")
+    ap.add_argument("--data-dir", default=None, help="default: data.find_data_dir()")
+    ap.add_argument("--out", default=str(config.PREDS_DIR), help="prediction folder")
     ap.add_argument("--ckpt-dir", default=str(config.CKPT_DIR))
     ap.add_argument("--log-file", default=str(config.RESULTS_DIR / "run_log.jsonl"))
-    ap.add_argument("--max-train", type=int, default=0, help="duman testi icin ilk N ornek")
+    ap.add_argument("--max-train", type=int, default=0, help="first N examples only, for a smoke test")
     return ap.parse_args(argv)
 
 
@@ -52,11 +52,11 @@ def main(argv=None):
     tag = a.model if a.model in MODELS else a.model.replace("/", "-")
     run = f"{tag}_{a.strategy}_s{a.seed}"
     if a.batch_size * a.grad_accum != config.EFFECTIVE_BATCH:
-        print(f"UYARI: efektif batch = {a.batch_size*a.grad_accum} (yazarlarda {config.EFFECTIVE_BATCH})")
+        print(f"WARNING: effective batch = {a.batch_size*a.grad_accum} (authors use {config.EFFECTIVE_BATCH})")
     set_seed(a.seed)
 
     tok = AutoTokenizer.from_pretrained(hf_name)
-    print("tokenizer:", hf_name, "| lower-case ornek:", tok.tokenize("Yargıtay İSTANBUL"))
+    print("tokenizer:", hf_name, "| lower-case sample:", tok.tokenize("Yargıtay İSTANBUL"))
 
     def build(split):
         rows = load_split(split, data_dir)
@@ -79,7 +79,7 @@ def main(argv=None):
         def __len__(self): return len(self.f)
         def __getitem__(self, i): return self.f[i]
 
-    def compute_metrics(p):  # yazarlarin utils.py'si ile ayni mantik (sklearn macro)
+    def compute_metrics(p):  # same logic as the authors' utils.py (sklearn macro)
         pred = np.argmax(p.predictions, axis=1)
         return {"accuracy": accuracy_score(p.label_ids, pred),
                 "f1_macro": f1_score(p.label_ids, pred, average="macro"),
@@ -109,10 +109,10 @@ def main(argv=None):
             for r, p, l in zip(rows, pred, logits):
                 f.write(json.dumps({"doc_id": r["doc_id"], "gold": r["outcome"], "pred": ID2LABEL[int(p)],
                                     "logits": [round(float(x), 4) for x in l]}, ensure_ascii=False) + "\n")
-    print("kaydedildi:", test_path)
+    print("saved:", test_path)
     print_report(test_path)
 
-    # ---- deney kaydi: her kosu run_log.jsonl'e eklenir ----
+    # ---- experiment record: every run is appended to run_log.jsonl ----
     res = score(*read_preds(test_path))
     dev_f1 = [h["eval_f1_macro"] for h in trainer.state.log_history if "eval_f1_macro" in h]
     entry = {

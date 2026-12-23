@@ -1,6 +1,6 @@
-# Dev macro-F1 (5 sinif)
+# Dev macro-F1 (5 classes)
 
-| model | strateji | seed 42 | seed 43 | seed 44 | ortalama | aralik |
+| model | strategy | seed 42 | seed 43 | seed 44 | mean | range |
 |---|---|---:|---:|---:|---:|---|
 | bert128k | head | 76.28 | 76.65 | 76.82 | 76.58 | 76.28–76.82 |
 | bert128k | tail | 83.65 | 85.08 | 85.52 | 84.75 | 83.65–85.52 |

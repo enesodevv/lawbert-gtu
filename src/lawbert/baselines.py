@@ -1,7 +1,7 @@
-"""Baseline'lar (egitim gerektirmez, GPU'suz calisir). Cikti: preds/baseline_*_s0.jsonl + skor.
-  majority : her karar icin en sik sinif (train'de ONAMA)
-  tfidf    : TF-IDF + lojistik regresyon, metnin ilk veya son K kelimesi uzerinde
-             (BERT'e vekil: 'baslangic mi, son mu' sorusunun ucuz, token'siz testi)
+"""Baselines (no training of encoders, no GPU). Output: preds/baseline-*_s0.jsonl + scores.
+  majority : the most frequent class for every decision (ONAMA in train)
+  tfidf    : TF-IDF + logistic regression on the first or last K words of the text
+             (a cheap, tokenizer-free test of "start or end?")
 
   python -m lawbert.baselines
 """
@@ -29,8 +29,8 @@ def window(text, k, side):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--k", type=int, default=300, help="kelime penceresi (~512 token'a vekil)")
-    ap.add_argument("--out", default=str(PREDS_DIR), help="tahminlerin yazilacagi klasor")
+    ap.add_argument("--k", type=int, default=300, help="word window (stands in for ~512 tokens)")
+    ap.add_argument("--out", default=str(PREDS_DIR), help="folder the predictions are written to")
     a = ap.parse_args(argv)
     train, test = load_split("train"), load_split("test")
     gold = [r["outcome"] for r in test]
@@ -48,7 +48,7 @@ def main(argv=None):
         pred = list(clf.predict(vec.transform([window(r["text"], a.k, side) for r in test])))
         dump(a.out, f"baseline-tfidf{a.k}_{side}", test, pred)
         s = score(gold, pred)
-        print(f"tfidf-LR {side}-{a.k} kelime: macro-F1 = {s['macro_f1']:.2f}  acc = {s['accuracy']:.1f}")
+        print(f"tfidf-LR {side}-{a.k} words: macro-F1 = {s['macro_f1']:.2f}  acc = {s['accuracy']:.1f}")
 
 
 if __name__ == "__main__":

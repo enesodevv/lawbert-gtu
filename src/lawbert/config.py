@@ -1,18 +1,18 @@
-"""Projenin sabitleri: klasorler, etiketler, modeller ve yazarlarla ayni egitim ayarlari."""
+"""Project constants: folders, labels, models, and the authors' training settings."""
 from pathlib import Path
 
-# Deponun kok klasoru (src/lawbert/config.py -> iki ust)
+# Repository root (two levels above src/lawbert/config.py)
 ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = ROOT / "data"          # download_data.sh veriyi buraya indirir (git disi)
-PREDS_DIR = ROOT / "preds"        # test tahminleri; dev tahminleri preds/dev/
-RESULTS_DIR = ROOT / "results"    # skor tablolari, run_log.jsonl, analizler
-CKPT_DIR = ROOT / "ckpt"          # model agirliklari (git disi)
+DATA_DIR = ROOT / "data"          # download_data.sh puts the data here (not in git)
+PREDS_DIR = ROOT / "preds"        # test predictions; dev predictions in preds/dev/
+RESULTS_DIR = ROOT / "results"    # score tables, run_log.jsonl, analyses
+CKPT_DIR = ROOT / "ckpt"          # model weights (not in git)
 
-# Yazarlarin etiket sirasi (train_classification.py) birebir korunur.
+# Same label order as the authors (train_classification.py).
 LABELS = ["ONAMA", "BOZMA", "GÖNDERME", "RED", "DÜZELTME", "DÜŞME"]
 LABEL2ID = {l: i for i, l in enumerate(LABELS)}
 ID2LABEL = {i: l for l, i in LABEL2ID.items()}
-# Testte destegi olan 5 sinif (DÜŞME'nin hic ornegi yok)
+# The 5 classes that occur (DÜŞME has no examples)
 EVAL_LABELS = ["ONAMA", "BOZMA", "GÖNDERME", "RED", "DÜZELTME"]
 
 MODELS = {
@@ -23,7 +23,7 @@ MODELS = {
 STRATEGIES = ["head", "tail", "ht"]
 SEEDS = [42, 43, 44]
 
-# Yazarlarla ayni egitim ayarlari
+# Training settings, same as the authors
 MAX_LENGTH = 512
 LEARNING_RATE = 2e-5
 WEIGHT_DECAY = 0.01

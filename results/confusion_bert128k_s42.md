@@ -1,11 +1,11 @@
-# Karisiklik matrisleri: bert128k, seed 42 (test, n=2262)
+# Confusion matrices: bert128k, seed 42 (test, n=2262)
 
-Satirlar gercek sinif, sutunlar tahmin.
+Rows are the true class, columns the predicted class.
 
 
-## head-512 (macro-F1 74.71, dogruluk 86.21)
+## head-512 (macro-F1 74.71, accuracy 86.21)
 
-| gercek \ tahmin | ONAMA | BOZMA | GÖNDERME | RED | DÜZELTME | toplam |
+| true \ predicted | ONAMA | BOZMA | GÖNDERME | RED | DÜZELTME | total |
 |---|---:|---:|---:|---:|---:|---:|
 | ONAMA | 691 | 55 | 2 | 16 | 1 | 765 |
 | BOZMA | 116 | 416 | 6 | 15 | 1 | 554 |
@@ -13,9 +13,9 @@ Satirlar gercek sinif, sutunlar tahmin.
 | RED | 16 | 27 | 1 | 380 | 0 | 424 |
 | DÜZELTME | 19 | 18 | 0 | 0 | 6 | 43 |
 
-## tail-512 (macro-F1 82.75, dogruluk 90.94)
+## tail-512 (macro-F1 82.75, accuracy 90.94)
 
-| gercek \ tahmin | ONAMA | BOZMA | GÖNDERME | RED | DÜZELTME | toplam |
+| true \ predicted | ONAMA | BOZMA | GÖNDERME | RED | DÜZELTME | total |
 |---|---:|---:|---:|---:|---:|---:|
 | ONAMA | 711 | 34 | 3 | 16 | 1 | 765 |
 | BOZMA | 49 | 486 | 3 | 11 | 5 | 554 |

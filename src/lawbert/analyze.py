@@ -1,10 +1,10 @@
-"""Veri analizi. Test seti uzerinde:
-  1) kararlarin kac tanesi 512 token'i asiyor (tokenizer ile)
-  2) son [MASK]'in metindeki konumu
-  3) son [MASK]'ten onceki ifade ile sinif iliskisi (train)
+"""Data analysis, on the test set:
+  1) how many decisions exceed 512 tokens (with a tokenizer)
+  2) position of the last [MASK] in the text
+  3) how the phrase before the last [MASK] relates to the class (train)
 
   python -m lawbert.analyze [--model dbmdz/bert-base-turkish-cased] [--no-tokens]
-Cikti: results/data_analysis.json
+Output: results/data_analysis.json
 """
 import argparse
 import collections
@@ -18,24 +18,24 @@ from .data import load_split
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default=MODELS["berturk"])
-    ap.add_argument("--no-tokens", action="store_true", help="tokenizer indirmeden calis")
+    ap.add_argument("--no-tokens", action="store_true", help="run without downloading a tokenizer")
     ap.add_argument("--out", default=str(RESULTS_DIR / "data_analysis.json"))
     a = ap.parse_args(argv)
     train, test = load_split("train"), load_split("test")
     out = {}
 
-    # 2) maske konumu
+    # 2) mask position
     ends = sorted(len(r["text"]) - r["text"].rfind("[MASK]") for r in test)
     out["last_mask_chars_from_end"] = {"median": ends[len(ends) // 2], "max": ends[-1]}
     out["docs_with_mask"] = sum("[MASK]" in r["text"] for r in test)
     out["masks_per_doc_mean"] = sum(r["text"].count("[MASK]") for r in test) / len(test)
 
-    # 3) maske oncesi son 2 kelime -> sinif (train)
+    # 3) last 2 words before the mask -> class (train)
     pre = collections.defaultdict(collections.Counter)
     for r in train:
         t = r["text"]; i = t.rfind("[MASK]")
         pre[" ".join(t[:i].split()[-2:])][r["outcome"]] += 1
-    # train'de ogrenilen tablo, test'te: maske oncesi 2 kelime -> en sik sinif (gorulmediyse ONAMA)
+    # table learned on train, applied to test: 2 words before the mask -> most frequent class (ONAMA if unseen)
     table = {k: c.most_common(1)[0][0] for k, c in pre.items()}
     hits = covered = 0
     for r in test:
@@ -43,9 +43,9 @@ def main(argv=None):
         covered += k in table
         hits += table.get(k, "ONAMA") == r["outcome"]
     out["pre_mask_2words"] = {"distinct_train": len(pre), "test_coverage": covered / len(test), "test_accuracy": hits / len(test)}
-    print("Maske oncesi 2 kelime tablosu (train->test): kapsama %.1f%%, dogruluk %.1f%%" % (100*covered/len(test), 100*hits/len(test)))
+    print("Table of the 2 words before the mask (train->test): coverage %.1f%%, accuracy %.1f%%" % (100*covered/len(test), 100*hits/len(test)))
 
-    # 1) token sayilari
+    # 1) token counts
     if not a.no_tokens:
         from transformers import AutoTokenizer
         tok = AutoTokenizer.from_pretrained(a.model)
@@ -60,7 +60,7 @@ def main(argv=None):
         for r, l in zip(test, lens):
             byclass[r["outcome"]].append(l > 510)
         out["tokens"]["over_510_by_class"] = {c: sum(v) / len(v) for c, v in byclass.items()}
-        print("Token:", json.dumps(out["tokens"], ensure_ascii=False, indent=1))
+        print("Tokens:", json.dumps(out["tokens"], ensure_ascii=False, indent=1))
 
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

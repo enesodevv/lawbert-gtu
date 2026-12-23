@@ -5,9 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lawbert"
 version = "0.2.0"
-description = "Okuma penceresi (head / tail / ht) ve Turkce encoder secimi: TurkVerdict karar sonucu siniflandirmasi"
+description = "Reading window (head / tail / ht) vs. choice of Turkish encoder on TurkVerdict verdict classification"
 requires-python = ">=3.10"
-# Bagimliliklar requirements.txt'te; Colab'da torch'u yeniden kurmamak icin burada tekrarlanmadi.
+# Dependencies are in requirements.txt; not repeated here so that Colab does not reinstall torch.
 
 [tool.setuptools.packages.find]
 where = ["src"]

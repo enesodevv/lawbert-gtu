@@ -1,13 +1,14 @@
-"""Skorlama. Tahmin dosyasi (jsonl): her satirda {"doc_id", "gold", "pred"}.
+"""Scoring. Prediction file (jsonl), one per line: {"doc_id", "gold", "pred"}.
 
-Ana metrik: macro-F1, 5 sinif (DÜŞME testte yok, haric).
-Ikincil metrik: 'authors' = yazarlarin utils.py'si gibi (sklearn average='macro',
-  sadece gold veya pred'de gecen siniflar uzerinden).
+Main metric: macro-F1 over 5 classes (DÜŞME does not occur in test and is left out).
+Secondary metric: 'authors' = as in the authors' utils.py (sklearn average='macro',
+  only over classes that occur in gold or pred).
 """
 import glob
 import json
 import os
 import re
+import statistics
 from collections import defaultdict
 
 from sklearn.metrics import accuracy_score, f1_score, precision_recall_fscore_support
@@ -34,16 +35,29 @@ def score(gold, pred):
 
 
 def print_report(path):
-    """Tek bir tahmin dosyasinin skorunu yazdirir ve dondurur."""
+    """Prints and returns the scores of one prediction file."""
     res = score(*read_preds(path))
-    print(f"macro-F1 (5 sinif): {res['macro_f1']:.2f}   authors-style: {res['macro_f1_authors']:.2f}   acc: {res['accuracy']:.2f}")
+    print(f"macro-F1 (5 classes): {res['macro_f1']:.2f}   authors-style: {res['macro_f1_authors']:.2f}   acc: {res['accuracy']:.2f}")
     for l, d in res["per_class"].items():
         print(f"  {l:9s} P={d['p']:5.1f} R={d['r']:5.1f} F1={d['f1']:5.1f}  n={d['support']}")
     return res
 
 
+def print_main_table(summary):
+    """Main results table: test macro-F1, mean ± sample standard deviation over seeds."""
+    def cell(v):
+        if not v:
+            return "-"
+        xs = list(v["seeds"].values())
+        return f"{v['mean']:.2f}" + (f" ± {statistics.stdev(xs):.2f}" if len(xs) > 1 else "")
+
+    print(f"\nMain results (test macro-F1, mean ± SD over seeds)\n{'model':20s} {'head-512':>14s} {'tail-512':>14s}")
+    for model in sorted(summary, key=lambda m: (m.startswith("baseline"), m)):
+        print(f"{model:20s} {cell(summary[model].get('head')):>14s} {cell(summary[model].get('tail')):>14s}")
+
+
 def aggregate(pred_dir, out=None):
-    """Klasordeki <model>_<strateji>_s<seed>.jsonl dosyalarini model/strateji basina ozetler."""
+    """Summarises the <model>_<strategy>_s<seed>.jsonl files of a folder and prints the main results table."""
     runs = defaultdict(list)   # (model, strategy) -> [(seed, macro_f1)]
     for path in sorted(glob.glob(os.path.join(pred_dir, "*.jsonl"))):
         m = RUN_NAME.match(os.path.basename(path))
@@ -58,6 +72,7 @@ def aggregate(pred_dir, out=None):
         summary.setdefault(model, {})[strat] = {"seeds": dict(sorted(v)), "mean": sum(xs) / len(xs),
                                                 "min": min(xs), "max": max(xs)}
         print(f"{model:10s} {strat:8s} {len(xs):<5d} {sum(xs)/len(xs):6.2f} {min(xs):6.2f} {max(xs):6.2f}")
+    print_main_table(summary)
     if out:
         os.makedirs(os.path.dirname(str(out)), exist_ok=True)
         json.dump(summary, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

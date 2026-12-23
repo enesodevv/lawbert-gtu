@@ -1,11 +1,11 @@
-# Karisiklik matrisleri: legal, seed 42 (test, n=2262)
+# Confusion matrices: legal, seed 42 (test, n=2262)
 
-Satirlar gercek sinif, sutunlar tahmin.
+Rows are the true class, columns the predicted class.
 
 
-## head-512 (macro-F1 76.03, dogruluk 86.65)
+## head-512 (macro-F1 76.03, accuracy 86.65)
 
-| gercek \ tahmin | ONAMA | BOZMA | GÖNDERME | RED | DÜZELTME | toplam |
+| true \ predicted | ONAMA | BOZMA | GÖNDERME | RED | DÜZELTME | total |
 |---|---:|---:|---:|---:|---:|---:|
 | ONAMA | 670 | 76 | 3 | 14 | 2 | 765 |
 | BOZMA | 90 | 444 | 3 | 13 | 4 | 554 |
@@ -13,9 +13,9 @@ Satirlar gercek sinif, sutunlar tahmin.
 | RED | 16 | 29 | 3 | 375 | 1 | 424 |
 | DÜZELTME | 16 | 19 | 0 | 0 | 8 | 43 |
 
-## tail-512 (macro-F1 84.37, dogruluk 91.78)
+## tail-512 (macro-F1 84.37, accuracy 91.78)
 
-| gercek \ tahmin | ONAMA | BOZMA | GÖNDERME | RED | DÜZELTME | toplam |
+| true \ predicted | ONAMA | BOZMA | GÖNDERME | RED | DÜZELTME | total |
 |---|---:|---:|---:|---:|---:|---:|
 | ONAMA | 717 | 29 | 2 | 14 | 3 | 765 |
 | BOZMA | 45 | 496 | 3 | 8 | 2 | 554 |

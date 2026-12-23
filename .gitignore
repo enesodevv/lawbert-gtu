@@ -1,11 +1,12 @@
-# Veri (lisans ve boyut): scripts/download_data.sh ile indirilir
+# Data (licence and size): fetched by scripts/download_data.sh
 data/
 
-# Model agirliklari (buyuk, depoya girmez)
+# Model weights (too large for the repository)
 ckpt/
 
-# Duman testi ciktilari
+# Smoke test and rerun outputs
 preds_smoke/
+preds_rerun/
 
 # Python
 __pycache__/
@@ -17,6 +18,6 @@ __pycache__/
 # macOS
 .DS_Store
 
-# Rapor derleme ciktilari (kaynak: reports/latex/main.tex, sonuc: reports/LawBERT_Sonuclar.pdf)
+# Report build outputs (source: reports/latex/main.tex, result: reports/LawBERT_Results.pdf)
 reports/latex/main.pdf
 reports/latex/figures/*.png

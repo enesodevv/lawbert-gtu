@@ -1,13 +1,13 @@
-"""Hata analizi: karisiklik matrisleri, dev macro-F1 ozeti ve hata orneklemi.
+"""Error analysis: confusion matrices, dev macro-F1 summary and a sample of errors.
 
-  python -m lawbert.errors                    # varsayilan: berturk, seed 42, 30 hata
+  python -m lawbert.errors                    # default: berturk, seed 42, 30 errors
   python -m lawbert.errors --seed 43 --n 50
 
-Ciktilar (results/):
-  confusion_<model>_s<seed>.md      head ve tail icin 5x5 matris (satir = gercek, sutun = tahmin)
-  dev_scores.md                     her kosunun dev macro-F1'i (preds/dev/ dosyalarindan)
-  errors_<model>_tail_s<seed>.csv   tail'in rastgele N hatasi + maskeden onceki son 45 kelime
-                                    ('kategori' sutunu elle doldurulur)
+Outputs (results/):
+  confusion_<model>_s<seed>.md      5x5 matrices for head and tail (row = true, column = predicted)
+  dev_scores.md                     dev macro-F1 of every run (from preds/dev/)
+  errors_<model>_tail_s<seed>.csv   N random tail errors + the last 45 words before the mask
+                                    (the 'category' column is filled in by hand)
 """
 import argparse
 import csv
@@ -29,14 +29,14 @@ def rows(path):
 
 
 def confusion_report(model, seed, preds_dir):
-    lines = [f"# Karisiklik matrisleri: {model}, seed {seed} (test, n=2262)\n",
-             "Satirlar gercek sinif, sutunlar tahmin.\n"]
+    lines = [f"# Confusion matrices: {model}, seed {seed} (test, n=2262)\n",
+             "Rows are the true class, columns the predicted class.\n"]
     for strat in ("head", "tail"):
         gold, pred = read_preds(os.path.join(preds_dir, f"{model}_{strat}_s{seed}.jsonl"))
         cm = confusion_matrix(gold, pred, labels=EVAL_LABELS)
         s = score(gold, pred)
-        lines += [f"\n## {strat}-512 (macro-F1 {s['macro_f1']:.2f}, dogruluk {s['accuracy']:.2f})\n",
-                  "| gercek \\ tahmin | " + " | ".join(EVAL_LABELS) + " | toplam |",
+        lines += [f"\n## {strat}-512 (macro-F1 {s['macro_f1']:.2f}, accuracy {s['accuracy']:.2f})\n",
+                  "| true \\ predicted | " + " | ".join(EVAL_LABELS) + " | total |",
                   "|---|" + "---:|" * (len(EVAL_LABELS) + 1)]
         for lab, row in zip(EVAL_LABELS, cm):
             lines.append(f"| {lab} | " + " | ".join(str(x) for x in row) + f" | {row.sum()} |")
@@ -49,7 +49,7 @@ def dev_report(preds_dir):
         m = RUN_NAME.match(os.path.basename(path))
         if m:
             dev.setdefault((m[1], m[2]), {})[int(m[3])] = score(*read_preds(path))["macro_f1"]
-    out = ["# Dev macro-F1 (5 sinif)\n", "| model | strateji | seed 42 | seed 43 | seed 44 | ortalama | aralik |",
+    out = ["# Dev macro-F1 (5 classes)\n", "| model | strategy | seed 42 | seed 43 | seed 44 | mean | range |",
            "|---|---|---:|---:|---:|---:|---|"]
     for (model, strat), d in sorted(dev.items()):
         xs = list(d.values())
@@ -67,8 +67,8 @@ def error_sample(model, seed, n, preds_dir, path):
     sample = random.sample(errors, min(n, len(errors)))
     with open(path, "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["no", "doc_id", "gercek", "tahmin", "p_tahmin", "p_gercek", "head_tahmini",
-                    "kelime", "mask_sayisi", "maske_oncesi_son_45_kelime", "kategori"])
+        w.writerow(["no", "doc_id", "gold", "pred", "p_pred", "p_gold", "head_pred",
+                    "words", "mask_count", "last_45_words_before_mask", "category"])
         for i, r in enumerate(sample, 1):
             t = test[r["doc_id"]]["text"]
             z = r["logits"]; mx = max(z); e = [math.exp(x - mx) for x in z]; tot = sum(e)
@@ -83,7 +83,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default="berturk")
     ap.add_argument("--seed", type=int, default=42)
-    ap.add_argument("--n", type=int, default=30, help="orneklenecek hata sayisi")
+    ap.add_argument("--n", type=int, default=30, help="number of errors to sample")
     ap.add_argument("--preds", default=str(PREDS_DIR))
     ap.add_argument("--out", default=str(RESULTS_DIR))
     a = ap.parse_args(argv)
@@ -97,7 +97,7 @@ def main(argv=None):
     print(dev)
     path = os.path.join(a.out, f"errors_{a.model}_tail_s{a.seed}.csv")
     n_err, n = error_sample(a.model, a.seed, a.n, a.preds, path)
-    print(f"tail hatalari: {n_err}; {n} tanesi -> {path}")
+    print(f"tail errors: {n_err}; {n} sampled -> {path}")
 
 
 if __name__ == "__main__":

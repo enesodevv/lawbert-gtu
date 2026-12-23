@@ -1,4 +1,4 @@
-"""Veri yukleme. Her satir: {"doc_id", "text", "outcome"}."""
+"""Data loading. Each row: {"doc_id", "text", "outcome"}."""
 import json
 import os
 from pathlib import Path
@@ -9,11 +9,11 @@ SPLIT_FILES = {"train": "train.jsonl", "dev": "dev_masked.jsonl", "test": "test.
 
 
 def find_data_dir():
-    """train.jsonl'in bulundugu klasoru dondurur. Sirasiyla bakar:
-    1) LAWBERT_DATA ortam degiskeni
-    2) <depo>/data/TurkVerdict            (download_data.sh'in indirdigi yer)
-    3) <depo>/../TurkVerdict/TurkVerdict  (Drive/Colab duzeni: NLP/lawbert + NLP/TurkVerdict)
-    4) <depo>/../TurkVerdict
+    """Returns the folder that contains train.jsonl. Looks, in order, in:
+    1) the LAWBERT_DATA environment variable
+    2) <repo>/data/TurkVerdict            (where download_data.sh puts it)
+    3) <repo>/../TurkVerdict/TurkVerdict  (Drive/Colab layout: NLP/lawbert + NLP/TurkVerdict)
+    4) <repo>/../TurkVerdict
     """
     candidates = [Path(os.environ["LAWBERT_DATA"])] if os.environ.get("LAWBERT_DATA") else []
     candidates += [DATA_DIR / "TurkVerdict", ROOT.parent / "TurkVerdict" / "TurkVerdict", ROOT.parent / "TurkVerdict"]
@@ -21,8 +21,8 @@ def find_data_dir():
         if (p / "train.jsonl").exists():
             return p
     raise FileNotFoundError(
-        "train.jsonl bulunamadi. 'bash scripts/download_data.sh' ile indir ya da LAWBERT_DATA ile klasoru goster. "
-        f"Bakilan yerler: {[str(p) for p in candidates]}")
+        "train.jsonl not found. Download it with 'bash scripts/download_data.sh' or point to the folder with LAWBERT_DATA. "
+        f"Looked in: {[str(p) for p in candidates]}")
 
 
 def load_split(split, data_dir=None):
